@@ -83,11 +83,13 @@ class IgRepository(
         val wv = WebView(context.applicationContext).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.databaseEnabled = true
             settings.loadsImagesAutomatically = false // Fast & low data for background indexer
             settings.blockNetworkImage = true
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.userAgentString = IgSessionManager.buildUserAgent(settings.userAgentString.orEmpty(), desktop = false)
 
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
@@ -102,6 +104,13 @@ class IgRepository(
             }, "ReelSeriesAndroid")
 
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?
+                ): Boolean {
+                    return IgSessionManager.isExternalAppScheme(request?.url?.toString())
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     currentLoadedOrigin = url.orEmpty()
@@ -307,9 +316,11 @@ class IgRepository(
             while (page < maxPages && hasMore) {
                 page++
                 onStatus("Loading @$username's Reels (page $page)…")
+                val uid = userId ?: break
+                val currentCursor = cursor
                 val res = callBridge({ reqId ->
-                    val maxIdArg = if (cursor.isNullOrBlank()) "''" else "'${escapeJs(cursor!!)}'"
-                    "window.__ReelSeriesBridge.fetchUserClips('$reqId', '${escapeJs(userId!!)}', $maxIdArg, 18);"
+                    val maxIdArg = if (currentCursor.isNullOrBlank()) "''" else "'${escapeJs(currentCursor)}'"
+                    "window.__ReelSeriesBridge.fetchUserClips('$reqId', '${escapeJs(uid)}', $maxIdArg, 18);"
                 })
 
                 if (res.optBoolean("loginRequired", false)) {

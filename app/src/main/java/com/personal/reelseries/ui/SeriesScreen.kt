@@ -280,13 +280,25 @@ fun SeriesScreen(
                                 WebView(ctx).apply {
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
-                                    settings.databaseEnabled = true
                                     settings.mediaPlaybackRequiresUserGesture = false
+                                    settings.useWideViewPort = true
+                                    settings.loadWithOverviewMode = true
                                     settings.cacheMode = WebSettings.LOAD_DEFAULT
                                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                    settings.userAgentString = com.personal.reelseries.instagram.IgSessionManager
+                                        .buildUserAgent(settings.userAgentString.orEmpty(), desktop = false)
                                     CookieManager.getInstance().setAcceptCookie(true)
                                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                                    webViewClient = WebViewClient()
+                                    webChromeClient = android.webkit.WebChromeClient()
+                                    webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            view: WebView?,
+                                            request: android.webkit.WebResourceRequest?
+                                        ): Boolean {
+                                            return com.personal.reelseries.instagram.IgSessionManager
+                                                .isExternalAppScheme(request?.url?.toString())
+                                        }
+                                    }
                                     tag = playingUrl
                                     loadUrl(playingUrl)
                                 }
