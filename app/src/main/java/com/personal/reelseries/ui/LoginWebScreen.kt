@@ -70,9 +70,9 @@ import kotlinx.coroutines.delay
  * One-time Instagram WebView login screen (also used as a fallback profile browser).
  *
  * Key compatibility fixes for Instagram's SPA in Android WebView:
- *  - Strips "; wv" & "Version/X.X" from User-Agent (or switches to Desktop Chrome UA on tap).
+ *  - Defaults to Desktop Chrome UA for sign-in (mobile WebView triggers IG's broken app-handoff flow).
  *  - Intercepts intent://, instagram://, and custom schemes so IG doesn't blank the screen.
- *  - Adds WebChromeClient + loading bar + white background + cookie polling for SPA logins.
+ *  - Adds WebChromeClient + loading bar + obsidian background + cookie polling for SPA logins.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
@@ -83,8 +83,9 @@ fun LoginWebScreen(
     onBack: () -> Unit,
     onLoginStateChanged: (Boolean) -> Unit
 ) {
+    val isSignInMode = title == "Instagram Sign In"
     var loggedIn by remember { mutableStateOf(IgSessionManager.isLoggedIn()) }
-    var desktopMode by remember { mutableStateOf(false) }
+    var desktopMode by remember { mutableStateOf(isSignInMode) }
     var defaultUa by remember { mutableStateOf("") }
     var loadProgress by remember { mutableIntStateOf(0) }
     var statusError by remember { mutableStateOf<String?>(null) }
@@ -303,7 +304,7 @@ fun LoginWebScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Blank screen? Try the Desktop icon above.",
+                        text = "Page not loading? Switch view here.",
                         color = ReelColors.TextSecondary,
                         fontSize = 12.sp
                     )
@@ -335,7 +336,7 @@ fun LoginWebScreen(
                 .padding(innerPadding),
             factory = { ctx ->
                 WebView(ctx).apply {
-                    setBackgroundColor(Color.WHITE)
+                    setBackgroundColor(Color.rgb(9, 9, 11))
                     val originalUa = settings.userAgentString.orEmpty()
                     defaultUa = originalUa
 
@@ -347,7 +348,7 @@ fun LoginWebScreen(
                     settings.loadWithOverviewMode = true
                     settings.cacheMode = WebSettings.LOAD_DEFAULT
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    settings.userAgentString = IgSessionManager.buildUserAgent(originalUa, desktop = false)
+                    settings.userAgentString = IgSessionManager.buildUserAgent(originalUa, desktop = desktopMode)
 
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)

@@ -315,9 +315,10 @@ fun HomeScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Required to list a creator's Reels. Stored only on your phone.",
+                                text = "Instagram hides a creator’s Reels list when logged out. Sign in once (a spare account works too) — stays only on your phone.",
                                 color = ReelColors.TextSecondary,
-                                fontSize = 12.sp
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp
                             )
                         }
                         Icon(
