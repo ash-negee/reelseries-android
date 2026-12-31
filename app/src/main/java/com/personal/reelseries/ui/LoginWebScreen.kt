@@ -1,7 +1,9 @@
 package com.personal.reelseries.ui
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.util.Log
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
@@ -214,17 +217,7 @@ fun LoginWebScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(ReelColors.Danger.copy(alpha = 0.16f))
-                            .clickable {
-                                // Quick action: switch to desktop view if mobile page failed
-                                desktopMode = !desktopMode
-                                statusError = null
-                                webViewRef?.let { wv ->
-                                    val baseUa = defaultUa.ifBlank { wv.settings.userAgentString }
-                                    wv.settings.userAgentString = IgSessionManager.buildUserAgent(baseUa, desktop = desktopMode)
-                                    wv.loadUrl(initialUrl)
-                                }
-                            }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -241,8 +234,30 @@ fun LoginWebScreen(
                             text = if (desktopMode) "Try Mobile" else "Try Desktop",
                             color = ReelColors.Primary,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clickable {
+                                    desktopMode = !desktopMode
+                                    statusError = null
+                                    webViewRef?.let { wv ->
+                                        val baseUa = defaultUa.ifBlank { wv.settings.userAgentString }
+                                        wv.settings.userAgentString = IgSessionManager.buildUserAgent(baseUa, desktop = desktopMode)
+                                        wv.loadUrl(initialUrl)
+                                    }
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
                         )
+                        IconButton(
+                            onClick = { statusError = null },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "Dismiss error",
+                                tint = ReelColors.TextSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -345,8 +360,10 @@ fun LoginWebScreen(
                         override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
                             if (consoleMessage?.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
                                 val msg = consoleMessage.message().orEmpty()
-                                if (msg.isNotBlank() && statusError == null && !msg.contains("favicon")) {
-                                    statusError = "Page error: ${msg.take(90)}"
+                                if (msg.isNotBlank()) {
+                                    // Instagram's SPA logs non-fatal internal errors (e.g. "ErrorUtils caught an error")
+                                    // during normal login/2FA flows; keep them in logcat instead of alarming the user.
+                                    Log.d("ReelSeriesLogin", msg.take(240))
                                 }
                             }
                             return true
@@ -364,6 +381,11 @@ fun LoginWebScreen(
                                 return true
                             }
                             return false
+                        }
+
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                            super.onPageStarted(view, url, favicon)
+                            statusError = null
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
@@ -384,8 +406,11 @@ fun LoginWebScreen(
                         ) {
                             if (request?.isForMainFrame == true) {
                                 val url = request.url?.toString().orEmpty()
-                                if (!IgSessionManager.isExternalAppScheme(url)) {
-                                    statusError = "Load error (${error?.errorCode}): ${error?.description}"
+                                val code = error?.errorCode
+                                if (!IgSessionManager.isExternalAppScheme(url) &&
+                                    code != WebViewClient.ERROR_UNSUPPORTED_SCHEME
+                                ) {
+                                    statusError = "Load error ($code): ${error?.description}"
                                 }
                             }
                         }
