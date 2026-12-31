@@ -25,6 +25,8 @@ class ReelSeriesApp : Application(), ImageLoaderFactory {
                 val req = chain.request().newBuilder()
                     .header("User-Agent", chromeUa)
                     .header("Referer", "https://www.instagram.com/")
+                    .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+                    .header("Accept-Language", "en-US,en;q=0.9")
                     .build()
                 chain.proceed(req)
             }
@@ -32,6 +34,7 @@ class ReelSeriesApp : Application(), ImageLoaderFactory {
 
         return ImageLoader.Builder(this)
             .okHttpClient(okHttp)
+            .respectCacheHeaders(false)
             .crossfade(180)
             .memoryCache {
                 MemoryCache.Builder(this)

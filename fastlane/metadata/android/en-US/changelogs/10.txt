@@ -1,0 +1,3 @@
+• Redesigned the 3-column Reels grid with rounded poster cards, clean rose active state, and editorial caption-excerpt fallback cards (no more blank gray squares or duplicate numbers when a cover image is unavailable).
+• Fixed thumbnail capture across API and DOM modes (checks cover_frame_url, srcset, data-src, background-image, unescapes &amp;, lays out the off-screen WebView at 1080×1920, and backfills late-loaded thumbnails during scroll).
+• Hardened Coil CDN image headers and caching, removed duplicate badges in list view fallback thumbnails, and added thumbnail coverage counts to Diagnostics.

@@ -118,6 +118,7 @@ class IgRepository(
                 }
             }
         }
+        wv.layout(0, 0, 1080, 1920)
         webView = wv
         wv
     }
@@ -406,22 +407,33 @@ class IgRepository(
                 for (i in 0 until count) {
                     val obj = arr?.optJSONObject(i) ?: continue
                     val sc = obj.optString("shortcode")
-                    if (sc.isBlank() || collected.containsKey(sc)) continue
-                    val reel = ReelItem(
-                        shortcode = sc,
-                        username = obj.optString("username").ifBlank { username },
-                        caption = obj.optString("caption"),
-                        thumbnailUrl = obj.optString("thumbnailUrl"),
-                        timestamp = 0L,
-                        sourceTier = "dom"
-                    )
+                    if (sc.isBlank()) continue
+                    val thumb = obj.optString("thumbnailUrl").replace("&amp;", "&").trim()
+                    val cap = obj.optString("caption")
+                    val prev = collected[sc]
+                    val reel = if (prev != null) {
+                        prev.copy(
+                            caption = if (prev.caption.isBlank()) cap else prev.caption,
+                            thumbnailUrl = if (prev.thumbnailUrl.isBlank()) thumb else prev.thumbnailUrl
+                        )
+                    } else {
+                        ReelItem(
+                            shortcode = sc,
+                            username = obj.optString("username").ifBlank { username },
+                            caption = cap,
+                            thumbnailUrl = thumb,
+                            timestamp = 0L,
+                            sourceTier = "dom"
+                        )
+                    }
                     collected[sc] = reel
                     if (sc == shortcode) {
                         foundAnchor = true
-                        if (anchorReel == null) anchorReel = reel
+                        if (anchorReel == null || anchorReel.thumbnailUrl.isBlank()) anchorReel = reel
                     }
                 }
-                log("Tier 3 (DOM)", "Scan step ${attempt + 1} → ${collected.size} Reels (anchor=${if (foundAnchor) "found" else "searching"})")
+                val withThumbs = collected.values.count { it.thumbnailUrl.isNotBlank() }
+                log("Tier 3 (DOM)", "Scan step ${attempt + 1} → ${collected.size} Reels ($withThumbs thumbs, anchor=${if (foundAnchor) "found" else "searching"})")
                 if (foundAnchor && attempt >= 1) break
                 withContext(Dispatchers.Main) {
                     ensureWebView().evaluateJavascript("window.__ReelSeriesBridge.scrollDownOnce();", null)
@@ -560,15 +572,25 @@ class IgRepository(
             for (i in 0 until count) {
                 val obj = arr?.optJSONObject(i) ?: continue
                 val sc = obj.optString("shortcode")
-                if (sc.isBlank() || collected.containsKey(sc)) continue
-                collected[sc] = ReelItem(
-                    shortcode = sc,
-                    username = obj.optString("username").ifBlank { username },
-                    caption = obj.optString("caption"),
-                    thumbnailUrl = obj.optString("thumbnailUrl"),
-                    timestamp = 0L,
-                    sourceTier = "dom"
-                )
+                if (sc.isBlank()) continue
+                val thumb = obj.optString("thumbnailUrl").replace("&amp;", "&").trim()
+                val cap = obj.optString("caption")
+                val prev = collected[sc]
+                if (prev != null) {
+                    collected[sc] = prev.copy(
+                        caption = if (prev.caption.isBlank()) cap else prev.caption,
+                        thumbnailUrl = if (prev.thumbnailUrl.isBlank()) thumb else prev.thumbnailUrl
+                    )
+                } else {
+                    collected[sc] = ReelItem(
+                        shortcode = sc,
+                        username = obj.optString("username").ifBlank { username },
+                        caption = cap,
+                        thumbnailUrl = thumb,
+                        timestamp = 0L,
+                        sourceTier = "dom"
+                    )
+                }
             }
             val addedStep = collected.size - beforeStep
             if (addedStep == 0) {
@@ -584,7 +606,8 @@ class IgRepository(
         val newAdded = collected.size - beforeCount
         val hasMore = newAdded > 0
         val list = collected.values.toList()
-        log("Load More (DOM)", "Done: +$newAdded older Reels (total ${list.size}, hasMore=$hasMore)")
+        val withThumbs = list.count { it.thumbnailUrl.isNotBlank() }
+        log("Load More (DOM)", "Done: +$newAdded older Reels (total ${list.size}, $withThumbs thumbs, hasMore=$hasMore)")
 
         store.saveCreatorCache(
             CreatorCacheEntry(
@@ -619,7 +642,7 @@ class IgRepository(
             mediaId = obj.optString("mediaId").takeIf { it.isNotBlank() },
             timestamp = obj.optLong("timestamp", 0L),
             caption = obj.optString("caption", ""),
-            thumbnailUrl = obj.optString("thumbnailUrl", ""),
+            thumbnailUrl = obj.optString("thumbnailUrl", "").replace("&amp;", "&").trim(),
             audioId = obj.optString("audioId").takeIf { it.isNotBlank() },
             audioTitle = obj.optString("audioTitle").takeIf { it.isNotBlank() },
             sourceTier = tier

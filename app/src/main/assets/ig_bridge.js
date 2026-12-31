@@ -26,19 +26,39 @@
     return h;
   }
 
+  function cleanThumbUrl(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    const url = raw.trim().replace(/&amp;/g, "&");
+    if (!url || url.startsWith("data:") || !/^https?:\/\//i.test(url)) return "";
+    return url;
+  }
+
   function bestThumb(media) {
     try {
       const candidates = media?.image_versions2?.candidates;
       if (Array.isArray(candidates) && candidates.length > 0) {
         const sorted = candidates.slice().sort((a, b) => (a.width || 0) - (b.width || 0));
         const mid = sorted.find(c => (c.width || 0) >= 360) || sorted[sorted.length - 1];
-        if (mid?.url) return mid.url;
+        const u = cleanThumbUrl(mid?.url);
+        if (u) return u;
       }
-      const firstFrame = media?.image_versions2?.additional_candidates?.first_frame?.url;
-      if (firstFrame) return firstFrame;
-      if (media?.thumbnail_url) return media.thumbnail_url;
-      const firstCar = media?.carousel_media?.[0]?.image_versions2?.candidates?.[0];
-      return firstCar?.url || "";
+      const add = media?.image_versions2?.additional_candidates;
+      const extraCandidates = [
+        add?.first_frame?.url,
+        add?.igtv_first_frame?.url,
+        add?.smart_frame?.url,
+        media?.cover_frame_url,
+        media?.thumbnail_url,
+        media?.thumbnail_src,
+        media?.display_url,
+        media?.display_src,
+        media?.carousel_media?.[0]?.image_versions2?.candidates?.[0]?.url
+      ];
+      for (const c of extraCandidates) {
+        const u = cleanThumbUrl(c);
+        if (u) return u;
+      }
+      return "";
     } catch (_) {
       return "";
     }
@@ -82,7 +102,7 @@
       userId: user.pk ? String(user.pk) : (user.id ? String(user.id) : ""),
       timestamp: Number(m.taken_at || m.taken_at_timestamp || 0),
       caption: String(captionText),
-      thumbnailUrl: bestThumb(m) || String(m.display_url || m.thumbnail_src || ""),
+      thumbnailUrl: bestThumb(m) || cleanThumbUrl(m.display_url || m.thumbnail_src || ""),
       audioId: audio.audioId,
       audioTitle: audio.audioTitle
     };
@@ -277,7 +297,24 @@
 
         const img = a.querySelector("img");
         const username = m[1] || fallbackUsername || "";
-        const thumbUrl = img?.currentSrc || img?.getAttribute("src") || "";
+        let thumbUrl = cleanThumbUrl(img?.currentSrc) ||
+          cleanThumbUrl(img?.getAttribute("src")) ||
+          cleanThumbUrl(img?.getAttribute("data-src"));
+        if (!thumbUrl && img) {
+          const srcset = img.getAttribute("srcset") || "";
+          if (srcset) {
+            const first = srcset.split(",")[0]?.trim().split(/\s+/)[0] || "";
+            thumbUrl = cleanThumbUrl(first);
+          }
+        }
+        if (!thumbUrl) {
+          const bgEl = a.matches('[style*="background-image"]') ? a : a.querySelector('[style*="background-image"]');
+          if (bgEl) {
+            const bg = bgEl.style?.backgroundImage || bgEl.getAttribute("style") || "";
+            const urlMatch = bg.match(/url\(["']?(https?:\/\/[^"')]+)["']?\)/i);
+            if (urlMatch) thumbUrl = cleanThumbUrl(urlMatch[1]);
+          }
+        }
         const altText = img?.getAttribute("alt") || a.getAttribute("aria-label") || "";
         items.push({
           shortcode,

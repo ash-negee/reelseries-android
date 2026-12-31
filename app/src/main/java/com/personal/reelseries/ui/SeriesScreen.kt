@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -763,16 +764,22 @@ fun SeriesScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         if (state.hasMore) {
                             item(key = "load_older_grid", span = { GridItemSpan(maxLineSpan) }) {
-                                LoadOlderReelsRow(
-                                    isLoadingMore = state.isLoadingMore,
-                                    onLoadMore = onLoadMore
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .border(0.5.dp, ReelColors.Hairline, RoundedCornerShape(10.dp))
+                                ) {
+                                    LoadOlderReelsRow(
+                                        isLoadingMore = state.isLoadingMore,
+                                        onLoadMore = onLoadMore
+                                    )
+                                }
                             }
                         }
                         itemsIndexed(items, key = { _, r -> r.shortcode }) { idx, reel ->
@@ -847,8 +854,9 @@ fun SeriesScreen(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp
                 )
+                val thumbUrlCount = state.activeList.count { it.thumbnailUrl.isNotBlank() }
                 Text(
-                    "Tier: ${state.tierUsed.ifBlank { "none" }} · Mode: ${state.activeMode.name} · Count: ${state.activeList.size}",
+                    "Tier: ${state.tierUsed.ifBlank { "none" }} · Mode: ${state.activeMode.name} · Count: ${state.activeList.size} · Thumbs: $thumbUrlCount/${state.activeList.size}",
                     color = ReelColors.TextSecondary,
                     fontSize = 12.sp
                 )
@@ -999,21 +1007,23 @@ private fun EpisodeRow(
                 width = 46,
                 height = 60
             )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(3.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color.Black.copy(alpha = 0.72f))
-                    .padding(horizontal = 4.dp, vertical = 1.dp)
-            ) {
-                Text(
-                    text = reel.episodeNumber?.let { "$it" } ?: "$position",
-                    color = Color.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    style = TextStyle(fontFeatureSettings = "tnum")
-                )
+            if (reel.thumbnailUrl.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(3.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        text = reel.episodeNumber?.let { "$it" } ?: "$position",
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
+                }
             }
         }
 
@@ -1094,18 +1104,39 @@ private fun ReelGridTile(
     onClick: () -> Unit
 ) {
     var failed by remember(reel.thumbnailUrl) { mutableStateOf(false) }
+    val showCover = reel.thumbnailUrl.isNotBlank() && !failed
+    val cleanCaption = reel.caption.replace(Regex("\\s+"), " ").trim()
+    val dateShort = remember(reel.timestamp) {
+        if (reel.timestamp <= 0L) ""
+        else runCatching {
+            SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(reel.timestamp * 1000L))
+        }.getOrDefault("")
+    }
+    val badgeText = reel.episodeNumber?.let { "Ep $it" } ?: "$index"
+    val tileShape = RoundedCornerShape(10.dp)
 
     Box(
         modifier = Modifier
             .aspectRatio(0.75f)
-            .background(ReelColors.SurfaceElevated)
-            .then(
-                if (isCurrent) Modifier.border(2.dp, ReelColors.ActionBg)
-                else Modifier
+            .clip(tileShape)
+            .background(
+                if (showCover) {
+                    Brush.verticalGradient(listOf(ReelColors.SurfaceElevated, ReelColors.Surface))
+                } else {
+                    Brush.verticalGradient(
+                        if (isCurrent) listOf(Color(0xFF231D22), Color(0xFF151316))
+                        else listOf(Color(0xFF1C1C22), Color(0xFF121216))
+                    )
+                }
+            )
+            .border(
+                width = if (isCurrent) 1.5.dp else 0.5.dp,
+                color = if (isCurrent) ReelColors.PlayingAccent else ReelColors.Hairline,
+                shape = tileShape
             )
             .clickable { onClick() }
     ) {
-        if (reel.thumbnailUrl.isNotBlank() && !failed) {
+        if (showCover) {
             AsyncImage(
                 model = reel.thumbnailUrl,
                 contentDescription = null,
@@ -1113,41 +1144,130 @@ private fun ReelGridTile(
                 contentScale = ContentScale.Crop,
                 onError = { failed = true }
             )
-        } else {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+
+            // Bottom scrim for readable index label over cover photo
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.76f))
+                        )
+                    )
+            )
+
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (isCurrent) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(ReelColors.PlayingAccent)
+                    )
+                }
                 Text(
-                    text = reel.episodeNumber?.let { "$it" } ?: "$index",
-                    color = ReelColors.TextTertiary,
-                    fontSize = 18.sp,
+                    text = badgeText,
+                    color = Color.White,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }
-        }
+        } else {
+            // Editorial fallback poster card — single clean badge, caption excerpt, date footer
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(
+                                if (isCurrent) ReelColors.PlayingAccent.copy(alpha = 0.2f)
+                                else Color.White.copy(alpha = 0.06f)
+                            )
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        if (isCurrent) {
+                            Box(
+                                modifier = Modifier
+                                    .size(4.dp)
+                                    .clip(CircleShape)
+                                    .background(ReelColors.PlayingAccent)
+                            )
+                        }
+                        Text(
+                            text = badgeText,
+                            color = if (isCurrent) ReelColors.PlayingAccent else ReelColors.TextSecondary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            style = TextStyle(fontFeatureSettings = "tnum")
+                        )
+                    }
+                }
 
-        // Bottom scrim for readable index label
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(34.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))
+                if (cleanCaption.isNotEmpty()) {
+                    Text(
+                        text = cleanCaption,
+                        color = ReelColors.TextPrimary.copy(alpha = 0.86f),
+                        fontSize = 11.sp,
+                        lineHeight = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(vertical = 4.dp)
                     )
-                )
-        )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.05f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                tint = ReelColors.TextTertiary.copy(alpha = 0.7f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
 
-        Text(
-            text = reel.episodeNumber?.let { "Ep $it" } ?: "$index",
-            color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            style = TextStyle(fontFeatureSettings = "tnum"),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(horizontal = 6.dp, vertical = 5.dp)
-        )
+                Text(
+                    text = dateShort.ifEmpty { if (cleanCaption.isEmpty()) "No preview" else "Reel" },
+                    color = ReelColors.TextTertiary,
+                    fontSize = 9.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                )
+            }
+        }
 
         if (isWatched) {
             Box(
@@ -1156,14 +1276,14 @@ private fun ReelGridTile(
                     .padding(6.dp)
                     .size(16.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.65f)),
+                    .background(if (showCover) Color.Black.copy(alpha = 0.65f) else ReelColors.Success.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "Watched",
                     tint = ReelColors.Success,
-                    modifier = Modifier.size(11.dp)
+                    modifier = Modifier.size(10.dp)
                 )
             }
         }
