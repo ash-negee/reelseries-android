@@ -423,6 +423,28 @@ fun HomeScreen(
                     }
                 }
             }
+
+            // Quiet footer: version & independence disclaimer for public users
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "ReelSeries v${com.personal.reelseries.BuildConfig.VERSION_NAME} · On-device only · Zero tracking",
+                        color = ReelColors.TextTertiary,
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        text = "Independent tool — not affiliated with Instagram or Meta.",
+                        color = ReelColors.TextTertiary.copy(alpha = 0.8f),
+                        fontSize = 11.sp
+                    )
+                }
+            }
         }
     }
 }

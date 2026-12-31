@@ -1,0 +1,5 @@
+• First public open-source release (v1.2.0) targeting Android 16 (API 36).
+• Restrained obsidian dark UI with fixed single-line status badge and grouped hairline lists.
+• Chrome User-Agent & Instagram Referer image loader for real Reel thumbnails.
+• Improved login WebView compatibility with Desktop toggle, scheme guard, and cookie polling.
+• On-device privacy disclaimer and automatic GitHub Releases CI workflow.

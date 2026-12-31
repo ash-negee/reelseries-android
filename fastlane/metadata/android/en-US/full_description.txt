@@ -1,0 +1,18 @@
+Ever landed on a random Part 4 Reel and had to open the creator's whole profile just to hunt for Part 5?
+
+ReelSeries solves that in two taps — right from the Share menu.
+
+• Share any Reel → ReelSeries from the normal Android Share sheet (or paste a link).
+• Instant Prev / Next buttons to move backward and forward in the same creator's Reels.
+• Automatic Series mode detects numbered episodes ("Part 4", "Day 12/30", "Ep 3", matching hashtags/audio) and skips unrelated posts in between.
+• Automatic All Reels fallback works even when there is no caption, no text, or it isn't a series — strictly in posting order (older ‹ › newer).
+• Thumbnail Grid view makes it effortless to spot part numbers printed on video covers.
+• Inline collapsible player plus a one-tap "Open in IG" shortcut.
+• Local-only bookmarks ("Saved series") and watched checkmarks so you never lose your spot.
+
+Privacy first:
+• Open source (MIT license).
+• Zero servers, zero analytics, zero ads, zero tracking.
+• Your sign-in and history stay exclusively inside your phone's local storage.
+
+Disclaimer: ReelSeries is an independent open-source utility and is not affiliated with, endorsed by, or sponsored by Instagram or Meta Platforms, Inc.

@@ -253,6 +253,7 @@ fun LoginWebScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(ReelColors.Surface)
+                        .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
@@ -281,6 +282,7 @@ fun LoginWebScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(ReelColors.Surface)
+                        .navigationBarsPadding()
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween

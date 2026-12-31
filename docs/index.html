@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ReelSeries — Prev &amp; Next for any Instagram Reel</title>
+  <meta name="description" content="Open-source Android companion that adds Previous and Next navigation, automatic series grouping, thumbnail browsing, and local watch progress for Reels.">
+  <meta name="theme-color" content="#09090b">
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #111113;
+      --elevated: #1b1b1f;
+      --hairline: #26262b;
+      --ink: #f4f4f5;
+      --muted: #9c9ca6;
+      --subtle: #686872;
+      --accent: #e1306c;
+      --ok: #22c55e;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 24px;
+      border-bottom: 0.5px solid var(--hairline);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+      text-decoration: none;
+    }
+    .mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--elevated);
+      border: 0.5px solid var(--hairline);
+      display: grid;
+      place-items: center;
+    }
+    .nav-link {
+      font-size: 13px;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .nav-link:hover { color: var(--ink); background: var(--elevated); }
+    .hero {
+      padding: 44px 0 32px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      background: var(--surface);
+      border: 0.5px solid var(--hairline);
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+    h1 {
+      font-size: clamp(28px, 6vw, 40px);
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      margin: 0 0 14px;
+    }
+    .lead {
+      font-size: 16px;
+      color: var(--muted);
+      margin: 0 0 26px;
+      max-width: 56ch;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 46px;
+      padding: 0 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+    .btn-primary {
+      background: var(--ink);
+      color: var(--bg);
+    }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-secondary {
+      background: var(--elevated);
+      color: var(--ink);
+      border: 0.5px solid var(--hairline);
+    }
+    .btn-secondary:hover { background: #232329; }
+    .meta-note {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--subtle);
+    }
+    section {
+      margin-top: 36px;
+    }
+    h2 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 0 12px;
+      letter-spacing: 0.01em;
+    }
+    .group {
+      background: var(--surface);
+      border: 0.5px solid var(--hairline);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .row {
+      padding: 15px 18px;
+      border-bottom: 0.5px solid var(--hairline);
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+    .row:last-child { border-bottom: none; }
+    .num {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--elevated);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+      font-variant-numeric: tabular-nums;
+      margin-top: 1px;
+    }
+    .row h3 {
+      margin: 0 0 2px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .row p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .card {
+      background: var(--surface);
+      border: 0.5px solid var(--hairline);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card h3 {
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--elevated);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 0.5px solid var(--hairline);
+      font-size: 12px;
+      color: var(--subtle);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="./">
+        <span class="mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <rect x="4" y="6" width="16" height="12" rx="3" fill="#f4f4f5"/>
+            <path d="M10.5 9.5L15 12L10.5 14.5V9.5Z" fill="#09090b"/>
+            <circle cx="12" cy="20.5" r="1.5" fill="#e1306c"/>
+          </svg>
+        </span>
+        ReelSeries
+      </a>
+      <nav aria-label="Links">
+        <a class="nav-link" href="privacy.html">Privacy</a>
+        <a class="nav-link" href="https://github.com/ash-negee/reelseries-android">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="pill"><span class="dot" aria-hidden="true"></span> v1.2.0 &middot; Android 8.0+ &middot; Open Source (MIT)</div>
+        <h1>Stop scrolling a creator&rsquo;s whole profile just to find Part 2.</h1>
+        <p class="lead">
+          Share any Reel straight to ReelSeries and immediately step backward or forward through that creator&rsquo;s series &mdash; even when there is no caption or series label.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/ash-negee/reelseries-android/releases/latest/download/ReelSeries.apk">Download APK</a>
+          <a class="btn btn-secondary" href="https://github.com/ash-negee/reelseries-android/releases/latest">All Releases</a>
+          <a class="btn btn-secondary" href="https://github.com/ash-negee/reelseries-android">View Source</a>
+        </div>
+        <p class="meta-note">~1.3 MB &middot; Android 16 (API 36) ready &middot; Zero ads, zero servers, zero tracking</p>
+      </section>
+
+      <section>
+        <h2>How it works</h2>
+        <div class="group">
+          <div class="row">
+            <span class="num">1</span>
+            <div>
+              <h3>Share from Instagram</h3>
+              <p>On any Reel, tap <strong>Share &rarr; ReelSeries</strong> (or copy and paste the link).</p>
+            </div>
+          </div>
+          <div class="row">
+            <span class="num">2</span>
+            <div>
+              <h3>Jump Prev or Next immediately</h3>
+              <p><strong>Series mode</strong> groups numbered parts (<em>Part 4</em>, <em>Day 12/30</em>, <em>Ep 3</em>). <strong>All reels mode</strong> steps cleanly in posting order even with blank captions.</p>
+            </div>
+          </div>
+          <div class="row">
+            <span class="num">3</span>
+            <div>
+              <h3>Keep your place locally</h3>
+              <p>Browse a 3-column thumbnail grid, bookmark series to resume later, or tap <strong>Open in Instagram</strong> anytime.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Built for trust &amp; privacy</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>On-device only</h3>
+            <p>Your login stays inside Android&rsquo;s built-in Chromium WebView. No backend server ever sees your password, cookies, or history.</p>
+          </div>
+          <div class="card">
+            <h3>Open source</h3>
+            <p>Licensed under MIT. Inspect every line of Kotlin and JS on GitHub before installing or signing in.</p>
+          </div>
+          <div class="card">
+            <h3>Auto-updates via Obtainium</h3>
+            <p>Track new builds automatically using <span class="code">github.com/ash-negee/reelseries-android</span> or import <span class="code">obtainium.json</span>.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>Independent open-source utility &mdash; not affiliated with Instagram or Meta.</span>
+      <span><a href="privacy.html">Privacy Policy</a> &middot; <a href="https://github.com/ash-negee/reelseries-android/issues">Report an issue</a></span>
+    </footer>
+  </div>
+</body>
+</html>

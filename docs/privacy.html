@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — ReelSeries</title>
+  <meta name="theme-color" content="#09090b">
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #111113;
+      --hairline: #26262b;
+      --ink: #f4f4f5;
+      --muted: #9c9ca6;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.6;
+    }
+    .wrap { max-width: 680px; margin: 0 auto; padding: 36px 20px 64px; }
+    a { color: var(--ink); }
+    .back { font-size: 13px; color: var(--muted); text-decoration: none; display: inline-block; margin-bottom: 24px; }
+    .back:hover { color: var(--ink); }
+    h1 { font-size: 28px; letter-spacing: -0.025em; margin: 0 0 6px; }
+    .updated { font-size: 13px; color: var(--muted); margin-bottom: 28px; }
+    .card {
+      background: var(--surface);
+      border: 0.5px solid var(--hairline);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 14px;
+    }
+    h2 { font-size: 15px; margin: 0 0 8px; }
+    p, li { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
+    ul { padding-left: 18px; margin: 0; }
+    p:last-child, li:last-child { margin-bottom: 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="./">&larr; Back to ReelSeries</a>
+    <h1>Privacy Policy</h1>
+    <div class="updated">Last updated: December 31, 2026</div>
+
+    <div class="card">
+      <h2>No Servers, No Tracking</h2>
+      <p>ReelSeries does not run any backend server, cloud database, analytics SDK, crash tracker, or advertising SDK. The developer never receives, collects, sells, or shares your personal information, passwords, cookies, or watch history.</p>
+    </div>
+
+    <div class="card">
+      <h2>How Sign-In Works</h2>
+      <p>Signing in happens directly between your phone&rsquo;s built-in Chromium WebView and <code>https://www.instagram.com</code>. Session cookies stay inside Android&rsquo;s sandboxed app storage. ReelSeries only checks whether session cookies are present (boolean) and never reads, logs, or exports cookie values or passwords.</p>
+    </div>
+
+    <div class="card">
+      <h2>Local Data Stored on Your Phone</h2>
+      <ul>
+        <li>Temporary cache of creator Reels you open (max 30 creators, 24-hour expiry).</li>
+        <li>Your bookmarked Saved Series and watched checkmarks.</li>
+        <li>Your Recent list of opened Reels (max 40).</li>
+      </ul>
+      <p style="margin-top: 10px;">Tap <strong>Sign out</strong> in the app or clear app storage in Android Settings to remove everything permanently.</p>
+    </div>
+
+    <div class="card">
+      <h2>Network Connections</h2>
+      <p>Your device connects directly to Instagram (<code>www.instagram.com</code>) and its media CDNs (<code>cdninstagram.com</code> / <code>fbcdn.net</code>) solely to play Reels, display thumbnails, and load adjacent episodes when you open a link.</p>
+    </div>
+
+    <div class="card">
+      <h2>Independence &amp; Contact</h2>
+      <p>ReelSeries is an independent MIT-licensed open-source utility and is not affiliated with, endorsed by, or sponsored by Instagram or Meta Platforms, Inc. Questions? Open an issue at <a href="https://github.com/ash-negee/reelseries-android/issues">github.com/ash-negee/reelseries-android/issues</a>.</p>
+    </div>
+  </div>
+</body>
+</html>

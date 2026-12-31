@@ -1,32 +1,67 @@
-# ReelSeries for Android (Personal Edition)
+# ReelSeries
 
-A small personal Android companion app that adds **Previous / Next** buttons, a **Series / All Reels** playlist, thumbnail browsing, and **Continue Watching** progress to Instagram Reels — right from the normal Instagram app's **Share** menu.
+**Jump to the previous or next Reel from any creator — right from the Android Share menu.**
 
-## How to Install on Your Android Phone
-1. Copy `app/build/outputs/apk/debug/app-debug.apk` to your phone (or download it directly).
-2. Tap the `.apk` file on your phone.
-3. If Android asks, allow **Install unknown apps** for your file manager or browser.
-4. Tap **Install**.
+Ever landed on a random *Part 4* Reel and had to open the creator's entire profile just to hunt for *Part 5*? ReelSeries fixes that in two taps — whether the creator writes episode numbers in the caption, posts unrelated videos in between, or leaves the caption completely blank.
 
-## First-Time Setup & Daily Use
-1. Open **ReelSeries** → tap **Sign in IG** → sign in to Instagram once inside the app (stays only on your phone — no outside server).
-2. Open the normal **Instagram** app and watch any Reel.
-3. Tap **Share → Share to… → ReelSeries**.
-   - Alternatively, copy the Reel link and paste it inside ReelSeries.
-4. Use **Prev** and **Next** at the bottom:
-   - **Series mode** turns on automatically when captions show a series (e.g., *Part 4*, *Day 12/30*, *Ep 3*, matching hashtags/audio).
-   - **All Reels mode** turns on automatically when there's no caption, no text, or it's just a regular Reel — so Prev / Next always works in posting order.
-5. Tap the **Grid** icon to browse thumbnails side-by-side (great when part numbers are only drawn on the video cover).
-6. Tap the **Bookmark** icon to save a series to **Continue Watching** on the home screen.
-7. Tap **Open in IG** anytime to jump straight back to that exact Reel in the official Instagram app.
+🌐 **Landing page:** https://ash-negee.github.io/reelseries-android/  
+🔒 **Privacy Policy:** https://ash-negee.github.io/reelseries-android/privacy.html  
+📦 **Latest Release:** https://github.com/ash-negee/reelseries-android/releases/latest
+
+---
+
+## Features
+
+- **Share-sheet native:** On any Reel in Instagram, tap **Share → ReelSeries** (or copy & paste a link).
+- **Series mode (automatic):** Detects numbered episodes (`Part 4`, `Pt. 3`, `Day 12/30`, `Ep 5`, `#7`), recurring caption stems, creator-specific hashtags, and reused original audio — skipping unrelated posts in between.
+- **All Reels mode (zero-caption fallback):** When there's no caption, no text, or it's just a standalone Reel, steps cleanly in chronological posting order (`Older ‹ › Newer`).
+- **List & 3-column thumbnail grid:** Spot part numbers printed directly on video covers at a glance.
+- **Collapsible inline player + Open in Instagram:** Binge right inside ReelSeries or jump back to the exact episode in the official app.
+- **Saved series & progress tracking:** Bookmarks and watched checkmarks stored 100% locally.
+- **On-device only:** No developer backend, no analytics, no ads, no trackers.
+
+## Install on Android (8.0+)
+
+### Option 1 — Direct APK
+1. Download **`ReelSeries.apk`** from the [latest GitHub Release](https://github.com/ash-negee/reelseries-android/releases/latest/download/ReelSeries.apk) (~1.3 MB).
+2. Tap the APK on your phone, allow **Install unknown apps** if prompted, and tap **Install**.
+
+### Option 2 — Auto-updates with [Obtainium](https://obtainium.imranr.dev/)
+1. Open Obtainium → **Add App**.
+2. Paste `https://github.com/ash-negee/reelseries-android` (or import [`obtainium.json`](obtainium.json)).
+
+## First-Time Setup
+1. Open **ReelSeries** → tap **Sign in** → log in to Instagram once inside the built-in browser.
+   - *(Tip: if the mobile login screen ever glitches on your device, tap **Use Desktop**.)*
+2. Open Instagram, pick any Reel, and tap **Share → ReelSeries**.
+3. Use **Prev** and **Next** at the bottom — or switch between **Series** and **All** anytime.
+
+## Privacy & Security
+- Zero developer servers, telemetry, or analytics.
+- Signing in happens strictly inside Android's Chromium `WebView` directly with `instagram.com`. Cookies never leave your device.
+- Read the full [Privacy Policy](PRIVACY.md).
 
 ## Troubleshooting
-- Tap the **bug icon** in the top-right corner of the Series screen to open **Debug Info**. It shows which fetch method ran (`cache`, `api`, or `dom`) and HTTP status codes — never cookies or passwords.
-- If Instagram asks you to sign in again, tap the **IG Connected / Sign in IG** badge on the home screen.
-- If automatic lookup fails for a creator, tap **Open Profile** to view their Reels tab directly inside the app.
+- Tap **`⋮` → Diagnostics** on the Series screen to inspect which fetch tier ran (`cache`, `api`, or `dom`) and HTTP status codes — cookies and tokens are never shown.
+- If a creator's list shows stale thumbnails after updating, tap **`⋮` → Refresh list**.
+- If automatic lookup fails for an account, tap **`⋮` → Open profile in browser**.
 
-## Building From Source
+## Build From Source
+
+Requires JDK 21, Gradle 8.8, and Android SDK API 36.
+
 ```bash
-gradle testDebugUnitTest assembleDebug
+gradle testDebugUnitTest assembleRelease
 ```
-Output APK: `app/build/outputs/apk/debug/app-debug.apk`
+
+Optional production signing via environment variables (used automatically by [`.github/workflows/release.yml`](.github/workflows/release.yml)):
+- `RELEASE_KEYSTORE_PATH` (or `RELEASE_KEYSTORE_BASE64` in GitHub Secrets)
+- `KEYSTORE_PASSWORD`
+- `KEY_ALIAS`
+- `KEY_PASSWORD`
+
+## Disclaimer & License
+
+ReelSeries is an independent open-source utility and is **not** affiliated with, endorsed by, or sponsored by Instagram or Meta Platforms, Inc.
+
+Licensed under the [MIT License](LICENSE).
