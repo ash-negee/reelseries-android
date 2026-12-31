@@ -1,0 +1,3 @@
+• Stopped Instagram's non-fatal internal JS logs (e.g. ErrorUtils during WhatsApp 2FA) from appearing as a red error banner on the sign-in screen.
+• Cleared stale load errors on page start and ignored unsupported-scheme redirects.
+• Made the real load-error banner dismissible with an explicit Try Desktop / Try Mobile action so stray taps never interrupt login.
