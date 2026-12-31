@@ -1,0 +1,3 @@
+• Added a lightweight in-app update prompt that checks GitHub Releases once a day and opens the direct APK download in your browser (zero extra permissions).
+• Defaulted the Instagram sign-in screen to Desktop Chrome view so the login page loads on the first try without manual switching.
+• Clarified the exact reason one-time sign-in is required on the Home screen card (and noted that a spare account works too).

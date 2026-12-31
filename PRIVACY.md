@@ -24,6 +24,7 @@ You can delete all of this at any time by tapping **Sign out** inside the app or
 ## 4. Network Connections
 Your phone connects directly to:
 - `www.instagram.com` and Instagram's media CDNs (`cdninstagram.com` / `fbcdn.net`) solely to play videos, show thumbnails, and load adjacent Reels when you open or refresh a link.
+- `api.github.com` at most once every 24 hours for a read-only check of the latest public release tag so the app can notify you when an update is available (no user or account data is sent).
 
 ## 5. Independence Notice
 ReelSeries is an independent open-source project and is **not** affiliated with, endorsed by, or sponsored by Instagram or Meta Platforms, Inc.

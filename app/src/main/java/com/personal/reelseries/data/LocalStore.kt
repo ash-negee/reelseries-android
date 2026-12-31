@@ -21,6 +21,7 @@ class LocalStore(context: Context) {
     private val seriesFile = File(dir, "saved_series.json")
     private val recentFile = File(dir, "recent_reels.json")
     private val watchedFile = File(dir, "watched_shortcodes.json")
+    private val updateMetaFile = File(dir, "update_meta.json")
 
     private val lock = Any()
 
@@ -229,6 +230,40 @@ class LocalStore(context: Context) {
             )
         }
         atomicWrite(recentFile, arr.toString())
+    }
+
+    // --- Update Check Metadata ---
+
+    data class UpdateCheckMeta(
+        val lastCheckMs: Long = 0L,
+        val dismissedTag: String = ""
+    )
+
+    fun getUpdateCheckMeta(): UpdateCheckMeta = synchronized(lock) {
+        val text = readTextSafe(updateMetaFile) ?: return UpdateCheckMeta()
+        return runCatching {
+            val obj = JSONObject(text)
+            UpdateCheckMeta(
+                lastCheckMs = obj.optLong("lastCheckMs", 0L),
+                dismissedTag = obj.optString("dismissedTag", "")
+            )
+        }.getOrDefault(UpdateCheckMeta())
+    }
+
+    fun recordUpdateCheck(timestampMs: Long = System.currentTimeMillis()) = synchronized(lock) {
+        val current = getUpdateCheckMeta()
+        val obj = JSONObject()
+            .put("lastCheckMs", timestampMs)
+            .put("dismissedTag", current.dismissedTag)
+        atomicWrite(updateMetaFile, obj.toString())
+    }
+
+    fun dismissUpdateTag(tagName: String) = synchronized(lock) {
+        val current = getUpdateCheckMeta()
+        val obj = JSONObject()
+            .put("lastCheckMs", current.lastCheckMs)
+            .put("dismissedTag", tagName)
+        atomicWrite(updateMetaFile, obj.toString())
     }
 
     // --- Encoding / Decoding ---
