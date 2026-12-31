@@ -22,6 +22,7 @@ class LocalStore(context: Context) {
     private val recentFile = File(dir, "recent_reels.json")
     private val watchedFile = File(dir, "watched_shortcodes.json")
     private val updateMetaFile = File(dir, "update_meta.json")
+    private val uiPrefsFile = File(dir, "ui_prefs.json")
 
     private val lock = Any()
 
@@ -285,6 +286,23 @@ class LocalStore(context: Context) {
             .put("lastCheckMs", current.lastCheckMs)
             .put("dismissedTag", tagName)
         atomicWrite(updateMetaFile, obj.toString())
+    }
+
+    // --- UI Preferences ---
+
+    fun getPreviewHeightDp(): Float? = synchronized(lock) {
+        val text = readTextSafe(uiPrefsFile) ?: return null
+        return runCatching {
+            val obj = JSONObject(text)
+            val v = obj.optDouble("previewHeightDp", Double.NaN)
+            if (v.isNaN() || v < 120.0) null else v.toFloat()
+        }.getOrNull()
+    }
+
+    fun setPreviewHeightDp(heightDp: Float) = synchronized(lock) {
+        if (heightDp < 120f) return
+        val obj = JSONObject().put("previewHeightDp", heightDp.toDouble())
+        atomicWrite(uiPrefsFile, obj.toString())
     }
 
     // --- Encoding / Decoding ---

@@ -151,7 +151,9 @@ class MainActivity : ComponentActivity() {
                                         url = url,
                                         title = "@${activeUsername.ifBlank { "Instagram" }}"
                                     )
-                                }
+                                },
+                                initialPreviewHeightDp = store.getPreviewHeightDp(),
+                                onPreviewHeightChanged = { dp -> store.setPreviewHeightDp(dp) }
                             )
                         } else {
                             currentScreen = AppScreen.Home

@@ -1,0 +1,3 @@
+• Made the inline Reel preview smoothly resizable by dragging the handle bar up or down to any height (layout-phase resizing with zero recomposition lag).
+• Added a tactile centered grabber pill with haptic detent feedback, flick-to-expand/collapse spring physics, and tap-to-toggle between compact and expanded sizes.
+• Automatically pauses video playback when collapsed so no audio plays in the background, and remembers your preferred preview height across sessions.

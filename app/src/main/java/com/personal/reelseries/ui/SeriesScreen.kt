@@ -7,12 +7,20 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -69,17 +77,23 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -93,9 +107,11 @@ import com.personal.reelseries.data.ReelItem
 import com.personal.reelseries.data.SeriesDetectionResult
 import com.personal.reelseries.data.ViewMode
 import com.personal.reelseries.instagram.IgSessionManager
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 data class SeriesUiState(
     val anchorShortcode: String,
@@ -157,9 +173,10 @@ fun SeriesScreen(
     onLoadMore: () -> Unit,
     onOpenInInstagram: (String) -> Unit,
     onOpenLogin: () -> Unit,
-    onOpenFallbackProfile: (String) -> Unit
+    onOpenFallbackProfile: (String) -> Unit,
+    initialPreviewHeightDp: Float? = null,
+    onPreviewHeightChanged: (Float) -> Unit = {}
 ) {
-    var playerSizeMode by remember { mutableIntStateOf(1) } // 0 = hidden, 1 = compact, 2 = full
     var isGridView by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showDebugSheet by remember { mutableStateOf(false) }
@@ -308,28 +325,102 @@ fun SeriesScreen(
             )
         }
     ) { innerPadding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Inline Reel WebView player (collapsible)
-            val playerHeight = when (playerSizeMode) {
-                0 -> 0.dp
-                1 -> 260.dp
-                else -> 440.dp
+            val density = LocalDensity.current
+            val haptic = LocalHapticFeedback.current
+            val scope = rememberCoroutineScope()
+
+            val handleHeightDp = 40.dp
+            val availableHeightDp = (maxHeight - handleHeightDp).coerceAtLeast(240.dp)
+            val maxDragPx = with(density) { (availableHeightDp * 0.76f).coerceAtLeast(220.dp).toPx() }
+            val minDragPx = with(density) { 120.dp.toPx().coerceAtMost(maxDragPx) }
+            val collapseSnapPx = with(density) { 88.dp.toPx().coerceAtMost(minDragPx * 0.75f) }
+            val compactPx = with(density) { (availableHeightDp * 0.36f).coerceIn(200.dp, 290.dp).toPx().coerceAtMost(maxDragPx) }
+            val expandedPx = with(density) { (availableHeightDp * 0.64f).coerceIn(360.dp, 560.dp).toPx().coerceIn(compactPx, maxDragPx) }
+            val initialPx = with(density) {
+                initialPreviewHeightDp?.dp?.toPx()?.coerceIn(minDragPx, maxDragPx) ?: compactPx
             }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize()
-                    .background(Color.Black)
-            ) {
-                if (playerHeight > 0.dp) {
+
+            val previewHeightPx = remember { Animatable(initialPx) }
+            var isDragging by remember { mutableStateOf(false) }
+            var webViewRef by remember { mutableStateOf<WebView?>(null) }
+            var crossedCollapseZone by remember { mutableStateOf(false) }
+            val isCollapsed by remember { derivedStateOf { previewHeightPx.value <= 2f } }
+
+            // Re-clamp smoothly if window size changes (e.g. split-screen / rotation)
+            LaunchedEffect(maxDragPx) {
+                if (previewHeightPx.value > maxDragPx) {
+                    previewHeightPx.snapTo(maxDragPx)
+                }
+            }
+
+            // Pause inline video cleanly when collapsed so no phantom audio plays behind the list
+            LaunchedEffect(isCollapsed) {
+                if (isCollapsed) {
+                    webViewRef?.evaluateJavascript(
+                        "document.querySelectorAll('video').forEach(function(v){try{v.pause();}catch(e){}});",
+                        null
+                    )
+                }
+            }
+
+            val snapSpring = remember {
+                spring<Float>(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            }
+
+            fun animatePreviewTo(targetPx: Float, persist: Boolean = true) {
+                val clamped = targetPx.coerceIn(0f, maxDragPx)
+                scope.launch {
+                    previewHeightPx.animateTo(clamped, animationSpec = snapSpring)
+                }
+                if (persist && clamped >= minDragPx) {
+                    onPreviewHeightChanged(with(density) { clamped.toDp().value })
+                }
+            }
+
+            val pillWidth by animateDpAsState(
+                targetValue = if (isDragging) 48.dp else 36.dp,
+                animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                label = "grabberWidth"
+            )
+            val pillHeight by animateDpAsState(
+                targetValue = if (isDragging) 4.5.dp else 4.dp,
+                animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                label = "grabberHeight"
+            )
+            val pillColor by animateColorAsState(
+                targetValue = if (isDragging) ReelColors.ActionBg.copy(alpha = 0.85f) else Color(0xFF3F3F48),
+                label = "grabberColor"
+            )
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Inline Reel WebView player — resized strictly in the layout phase (0 recompositions per drag frame)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.Black)
+                ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(playerHeight)
+                            .clipToBounds()
+                            .layout { measurable, constraints ->
+                                val h = previewHeightPx.value.roundToInt().coerceIn(0, constraints.maxHeight)
+                                val placeable = measurable.measure(
+                                    constraints.copy(minHeight = h, maxHeight = h)
+                                )
+                                layout(placeable.width, h) {
+                                    placeable.placeRelative(0, 0)
+                                }
+                            }
+                            .background(Color.Black)
                     ) {
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
@@ -357,6 +448,7 @@ fun SeriesScreen(
                                     }
                                     tag = playingUrl
                                     loadUrl(playingUrl)
+                                    webViewRef = this
                                 }
                             },
                             update = { wv ->
@@ -367,55 +459,133 @@ fun SeriesScreen(
                             }
                         )
                     }
-                }
-                // Slim utility bar beneath player
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(38.dp)
-                        .background(ReelColors.Surface)
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
+
+                    // Tactile full-width drag handle bar with centered grabber pill
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { playerSizeMode = (playerSizeMode + 1) % 3 }
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxWidth()
+                            .height(handleHeightDp)
+                            .background(ReelColors.Surface)
+                            .draggable(
+                                orientation = Orientation.Vertical,
+                                state = rememberDraggableState { delta ->
+                                    val next = (previewHeightPx.value + delta).coerceIn(0f, maxDragPx)
+                                    val inCollapseZone = next < collapseSnapPx
+                                    if (inCollapseZone != crossedCollapseZone && next > 0f) {
+                                        crossedCollapseZone = inCollapseZone
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    scope.launch {
+                                        previewHeightPx.snapTo(next)
+                                    }
+                                },
+                                onDragStarted = {
+                                    isDragging = true
+                                    crossedCollapseZone = previewHeightPx.value < collapseSnapPx
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                },
+                                onDragStopped = { velocity ->
+                                    isDragging = false
+                                    val cur = previewHeightPx.value
+                                    val target = when {
+                                        velocity < -950f -> {
+                                            if (cur > compactPx + 60f) compactPx else 0f
+                                        }
+                                        velocity > 950f -> {
+                                            if (cur < compactPx - 40f) compactPx else expandedPx
+                                        }
+                                        cur < collapseSnapPx -> 0f
+                                        cur < minDragPx -> compactPx
+                                        else -> cur
+                                    }
+                                    if (target == 0f || target == compactPx || target == expandedPx) {
+                                        animatePreviewTo(target, persist = target >= minDragPx)
+                                    } else {
+                                        onPreviewHeightChanged(with(density) { target.toDp().value })
+                                    }
+                                }
+                            )
+                            .padding(horizontal = 12.dp)
                     ) {
-                        Icon(
-                            if (playerSizeMode == 0) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
-                            contentDescription = null,
-                            tint = ReelColors.TextSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        // Left: quick collapse / reveal toggle
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    if (isCollapsed) {
+                                        animatePreviewTo(compactPx)
+                                    } else {
+                                        animatePreviewTo(0f, persist = false)
+                                    }
+                                }
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                if (isCollapsed) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
+                                contentDescription = if (isCollapsed) "Show video" else "Hide video",
+                                tint = ReelColors.TextSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = if (isCollapsed) "Show video" else "Hide",
+                                color = ReelColors.TextSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+
+                        // Center: draggable grabber pill (tap toggles compact <-> expanded)
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .clip(RoundedCornerShape(50))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    val next = when {
+                                        isCollapsed -> compactPx
+                                        previewHeightPx.value < (compactPx + expandedPx) / 2f -> expandedPx
+                                        else -> compactPx
+                                    }
+                                    animatePreviewTo(next)
+                                }
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(pillWidth)
+                                    .height(pillHeight)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(pillColor)
+                            )
+                        }
+
+                        // Right: external handoff
                         Text(
-                            text = when (playerSizeMode) {
-                                0 -> "Show video"
-                                1 -> "Expand"
-                                else -> "Hide video"
-                            },
-                            color = ReelColors.TextSecondary,
+                            text = "Open in IG",
+                            color = ReelColors.TextPrimary,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onOpenInInstagram(playingUrl) }
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
                         )
                     }
-                    Text(
-                        text = "Open in Instagram",
-                        color = ReelColors.TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { onOpenInInstagram(playingUrl) }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+
+                    HorizontalDivider(
+                        thickness = if (isDragging) 1.dp else 0.5.dp,
+                        color = if (isDragging) ReelColors.Border else ReelColors.Hairline
                     )
                 }
-                HorizontalDivider(thickness = 0.5.dp, color = ReelColors.Hairline)
-            }
 
             // Recessed segmented mode switcher + List/Grid toggle
             val detection = state.detection
@@ -654,6 +824,7 @@ fun SeriesScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
