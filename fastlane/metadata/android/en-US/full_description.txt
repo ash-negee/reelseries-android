@@ -1,18 +1,19 @@
 Ever landed on a random Part 4 Reel and had to open the creator's whole profile just to hunt for Part 5?
 
-ReelSeries solves that in two taps — right from the Share menu.
+ReelSeries solves that in two taps — right from the Android Share menu.
 
 • Share any Reel → ReelSeries from the normal Android Share sheet (or paste a link).
 • Instant Prev / Next buttons to move backward and forward in the same creator's Reels.
-• Automatic Series mode detects numbered episodes ("Part 4", "Day 12/30", "Ep 3", matching hashtags/audio) and skips unrelated posts in between.
+• Automatic Series mode detects numbered episodes ("Part 4", "Day 12/30", "Ep 3", matching hashtags/audio, and unique per-episode captions) while skipping unrelated posts in between.
 • Automatic All Reels fallback works even when there is no caption, no text, or it isn't a series — strictly in posting order (older ‹ › newer).
-• Thumbnail Grid view makes it effortless to spot part numbers printed on video covers.
-• Inline collapsible player plus a one-tap "Open in IG" shortcut.
-• Local-only bookmarks ("Saved series") and watched checkmarks so you never lose your spot.
+• Smooth drag-to-resize inline Reel preview with haptic detent feedback, flick-to-expand/collapse, auto-pause when hidden, and remembered height.
+• Modern 3-column poster grid (with caption-excerpt fallback cards when covers aren't available) plus a "Load older Reels" button above Reel #1.
+• Local-only bookmarks ("Saved series"), watched checkmarks, and Recent history with individual remove and Clear all controls.
+• Non-intrusive daily update check (quiet footer pill + dismissible inline banner — zero startup popups).
 
 Privacy first:
-• Open source (MIT license).
-• Zero servers, zero analytics, zero ads, zero tracking.
-• Your sign-in and history stay exclusively inside your phone's local storage.
+• Open source (MIT license), ~1.4 MB.
+• Zero developer servers, zero analytics, zero ads, zero tracking.
+• Sign-in and history stay exclusively inside your phone's local storage. The app makes one read-only check to api.github.com every 24 hours to check the latest release tag (no user or account data is sent).
 
 Disclaimer: ReelSeries is an independent open-source utility and is not affiliated with, endorsed by, or sponsored by Instagram or Meta Platforms, Inc.
