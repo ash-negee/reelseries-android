@@ -4,9 +4,13 @@
 
 Ever landed on a random *Part 4* Reel and had to open the creator's entire profile just to hunt for *Part 5*? ReelSeries fixes that in two taps — whether the creator writes episode numbers in the caption, posts unrelated videos in between, or leaves the caption completely blank.
 
-🌐 **Landing page:** https://ash-negee.github.io/reelseries-android/  
+🌐 **Website:** https://ash-negee.github.io/reelseries-android/  
 🔒 **Privacy Policy:** https://ash-negee.github.io/reelseries-android/privacy.html  
 📦 **Latest Release:** https://github.com/ash-negee/reelseries-android/releases/latest
+
+| Home & resume | Series & chronological modes | Cover grid |
+| :---: | :---: | :---: |
+| <img src="docs/assets/shot-home.webp" width="230" alt="Home screen"> | <img src="docs/assets/shot-series.webp" width="230" alt="Series list screen"> | <img src="docs/assets/shot-grid.webp" width="230" alt="Cover grid screen"> |
 
 ---
 
