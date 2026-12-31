@@ -17,11 +17,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -97,8 +102,14 @@ fun LoginWebScreen(
 
     Scaffold(
         containerColor = ReelColors.Background,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            Column {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ReelColors.Surface)
+                    .statusBarsPadding()
+            ) {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = ReelColors.Surface),
                     navigationIcon = {
@@ -187,6 +198,7 @@ fun LoginWebScreen(
                         }
                     }
                 )
+                HorizontalDivider(thickness = 0.5.dp, color = ReelColors.Hairline)
                 if (loadProgress in 1..99) {
                     LinearProgressIndicator(
                         progress = { loadProgress / 100f },

@@ -83,8 +83,8 @@ class IgRepository(
         val wv = WebView(context.applicationContext).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.loadsImagesAutomatically = false // Fast & low data for background indexer
-            settings.blockNetworkImage = true
+            settings.loadsImagesAutomatically = true
+            settings.blockNetworkImage = false
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
             settings.cacheMode = WebSettings.LOAD_DEFAULT
@@ -316,7 +316,7 @@ class IgRepository(
             while (page < maxPages && hasMore) {
                 page++
                 onStatus("Loading @$username's Reels (page $page)…")
-                val uid = userId ?: break
+                val uid = userId
                 val currentCursor = cursor
                 val res = callBridge({ reqId ->
                     val maxIdArg = if (currentCursor.isNullOrBlank()) "''" else "'${escapeJs(currentCursor)}'"

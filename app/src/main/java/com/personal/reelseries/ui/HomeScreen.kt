@@ -9,30 +9,35 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BookmarkRemove
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,11 +49,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,47 +77,56 @@ fun HomeScreen(
     var inputText by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf<String?>(null) }
 
+    fun submitInput() {
+        val parsed = UrlExtractor.extractFromText(inputText)
+        if (parsed == null) {
+            inputError = "Enter a valid instagram.com/reel/ link"
+        } else {
+            inputError = null
+            onOpenReelInput(inputText)
+        }
+    }
+
     Scaffold(
-        containerColor = ReelColors.Background
+        containerColor = ReelColors.Background,
+        contentWindowInsets = WindowInsets.safeDrawing
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // Header + Login status pill
+            // Top Header — guaranteed single-line status pill, zero overlap
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "ReelSeries",
-                            color = ReelColors.TextPrimary,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.headlineSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Jump to Prev / Next Reel in any creator's feed",
+                            text = "Prev & next for any Reel",
+                            style = MaterialTheme.typography.bodySmall,
                             color = ReelColors.TextSecondary,
-                            fontSize = 13.sp
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = ReelColors.SurfaceElevated,
                         modifier = Modifier
-                            .border(
-                                1.dp,
-                                if (isLoggedIn) ReelColors.Success.copy(alpha = 0.5f)
-                                else ReelColors.Warning.copy(alpha = 0.6f),
-                                RoundedCornerShape(50)
-                            )
                             .clip(RoundedCornerShape(50))
+                            .border(0.5.dp, ReelColors.Hairline, RoundedCornerShape(50))
                             .clickable { onOpenLogin() }
                     ) {
                         Row(
@@ -120,247 +135,292 @@ fun HomeScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(8.dp)
+                                    .size(6.dp)
                                     .clip(CircleShape)
                                     .background(if (isLoggedIn) ReelColors.Success else ReelColors.Warning)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (isLoggedIn) "IG Connected" else "Sign in IG",
+                                text = if (isLoggedIn) "Connected" else "Sign in",
                                 color = ReelColors.TextPrimary,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
                 }
             }
 
-            // Paste Reel URL Card
+            // Streamlined URL Composer (no chunky card-inside-card)
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(ReelColors.Surface)
-                        .border(1.dp, ReelColors.Border, RoundedCornerShape(18.dp))
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Open a Reel Link",
-                        color = ReelColors.TextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
-                    )
-                    OutlinedTextField(
-                        value = inputText,
-                        onValueChange = {
-                            inputText = it
-                            inputError = null
-                        },
-                        placeholder = {
-                            Text(
-                                "https://www.instagram.com/reel/...",
-                                color = ReelColors.TextSecondary.copy(alpha = 0.7f),
-                                fontSize = 14.sp
-                            )
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = ReelColors.Primary,
-                            unfocusedBorderColor = ReelColors.Border,
-                            focusedTextColor = ReelColors.TextPrimary,
-                            unfocusedTextColor = ReelColors.TextPrimary,
-                            cursorColor = ReelColors.Primary
-                        ),
-                        isError = inputError != null,
-                        supportingText = inputError?.let { msg ->
-                            { Text(msg, color = ReelColors.Danger, fontSize = 12.sp) }
-                        }
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                val pasted = clipboard.getText()?.text.orEmpty()
-                                if (pasted.isNotBlank()) {
-                                    inputText = pasted.trim()
-                                    inputError = null
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.ContentPaste,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = ReelColors.TextPrimary
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Paste", color = ReelColors.TextPrimary)
-                        }
-                        Button(
-                            onClick = {
-                                val parsed = UrlExtractor.extractFromText(inputText)
-                                if (parsed == null) {
-                                    inputError = "Paste a valid Instagram Reel link"
-                                } else {
-                                    onOpenReelInput(inputText)
-                                }
-                            },
-                            modifier = Modifier.weight(1.4f),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ReelColors.Primary)
-                        ) {
-                            Icon(
-                                Icons.Rounded.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Find Next / Prev", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-
-            // One-time login nudge if not signed in
-            if (!isLoggedIn) {
-                item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        ReelColors.Primary.copy(alpha = 0.2f),
-                                        ReelColors.Secondary.copy(alpha = 0.18f)
-                                    )
-                                )
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ReelColors.SurfaceElevated)
+                            .border(
+                                width = 1.dp,
+                                color = if (inputError != null) ReelColors.Danger.copy(alpha = 0.7f) else ReelColors.Hairline,
+                                shape = RoundedCornerShape(14.dp)
                             )
-                            .border(1.dp, ReelColors.Primary.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                            .clickable { onOpenLogin() }
-                            .padding(14.dp),
+                            .padding(start = 14.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Sign in to Instagram once",
-                                color = ReelColors.TextPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                "Your login stays only on your phone and lets ReelSeries list a creator's Reels.",
-                                color = ReelColors.TextSecondary,
-                                fontSize = 12.sp
+                        Icon(
+                            imageVector = Icons.Rounded.Link,
+                            contentDescription = null,
+                            tint = ReelColors.TextTertiary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (inputText.isEmpty()) {
+                                Text(
+                                    text = "Paste Instagram Reel link",
+                                    color = ReelColors.TextTertiary,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            BasicTextField(
+                                value = inputText,
+                                onValueChange = {
+                                    inputText = it
+                                    inputError = null
+                                },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    color = ReelColors.TextPrimary,
+                                    fontSize = 14.sp
+                                ),
+                                cursorBrush = SolidColor(ReelColors.ActionBg),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                                keyboardActions = KeyboardActions(onGo = { submitInput() }),
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
+                        if (inputText.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    inputText = ""
+                                    inputError = null
+                                },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Clear",
+                                    tint = ReelColors.TextSecondary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(ReelColors.Surface)
+                                    .clickable {
+                                        val pasted = clipboard.getText()?.text?.trim().orEmpty()
+                                        if (pasted.isNotEmpty()) {
+                                            inputText = pasted
+                                            inputError = null
+                                        }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentPaste,
+                                    contentDescription = null,
+                                    tint = ReelColors.TextPrimary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "Paste",
+                                    color = ReelColors.TextPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+
+                    if (inputError != null) {
                         Text(
-                            "Sign in ›",
-                            color = ReelColors.Primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                            text = inputError.orEmpty(),
+                            color = ReelColors.Danger,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(start = 4.dp)
+                        )
+                    }
+
+                    Button(
+                        onClick = { submitInput() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ReelColors.ActionBg,
+                            contentColor = ReelColors.ActionFg
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+                    ) {
+                        Text(
+                            text = "Open Reel",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.1).sp
                         )
                     }
                 }
             }
 
-            // Quick How-To card
-            if (savedSeries.isEmpty() && recentReels.isEmpty()) {
+            // Quiet sign-in nudge when disconnected
+            if (!isLoggedIn) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ReelColors.Surface)
+                            .border(0.5.dp, ReelColors.Hairline, RoundedCornerShape(14.dp))
+                            .clickable { onOpenLogin() }
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(ReelColors.Warning)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Sign in to Instagram once",
+                                color = ReelColors.TextPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Required to list a creator's Reels. Stored only on your phone.",
+                                color = ReelColors.TextSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = ReelColors.TextTertiary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            // Saved Series (grouped list)
+            if (savedSeries.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionHeader(title = "Saved series", count = savedSeries.size)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(ReelColors.Surface)
+                                .border(0.5.dp, ReelColors.Hairline, RoundedCornerShape(16.dp))
+                        ) {
+                            savedSeries.forEachIndexed { index, series ->
+                                SavedSeriesRow(
+                                    series = series,
+                                    onResume = { onResumeSeries(series) },
+                                    onDelete = { onDeleteSeries(series.seriesId) }
+                                )
+                                if (index < savedSeries.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 74.dp),
+                                        thickness = 0.5.dp,
+                                        color = ReelColors.Hairline
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Recent Reels (clean grouped list with hairlines — no repetitive glowing cards)
+            if (recentReels.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionHeader(title = "Recent", count = recentReels.size)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(ReelColors.Surface)
+                                .border(0.5.dp, ReelColors.Hairline, RoundedCornerShape(16.dp))
+                        ) {
+                            recentReels.forEachIndexed { index, entry ->
+                                RecentReelRow(
+                                    entry = entry,
+                                    onClick = { onOpenReelInput("https://www.instagram.com/reel/${entry.shortcode}/") }
+                                )
+                                if (index < recentReels.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 68.dp),
+                                        thickness = 0.5.dp,
+                                        color = ReelColors.Hairline
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (savedSeries.isEmpty()) {
+                // Clean empty tip
                 item {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(ReelColors.Surface)
-                            .border(1.dp, ReelColors.Border, RoundedCornerShape(16.dp))
+                            .border(0.5.dp, ReelColors.Hairline, RoundedCornerShape(16.dp))
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                Icons.Rounded.Share,
+                                imageVector = Icons.Rounded.Share,
                                 contentDescription = null,
-                                tint = ReelColors.Secondary,
-                                modifier = Modifier.size(18.dp)
+                                tint = ReelColors.TextSecondary,
+                                modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "Fastest way to use",
-                                color = ReelColors.TextPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp
+                                text = "Quick tip",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = ReelColors.TextPrimary
                             )
                         }
                         Text(
-                            "1. Watch any Reel inside the Instagram app.\n" +
-                                "2. Tap Share → Share to… → ReelSeries.\n" +
-                                "3. Tap Previous / Next — works for numbered series AND Reels with no caption at all.",
-                            color = ReelColors.TextSecondary,
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp
+                            text = "Inside Instagram, tap Share → ReelSeries on any Reel to jump straight to the previous or next video from that creator.",
+                            style = MaterialTheme.typography.bodySmall,
+                            lineHeight = 18.sp
                         )
                     }
-                }
-            }
-
-            // Continue Watching (Saved Series)
-            if (savedSeries.isNotEmpty()) {
-                item {
-                    Text(
-                        text = "Continue Watching",
-                        color = ReelColors.TextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-                items(savedSeries, key = { it.seriesId }) { series ->
-                    SavedSeriesCard(
-                        series = series,
-                        onResume = { onResumeSeries(series) },
-                        onDelete = { onDeleteSeries(series.seriesId) }
-                    )
-                }
-            }
-
-            // Recent Reels History
-            if (recentReels.isNotEmpty()) {
-                item {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 4.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.History,
-                            contentDescription = null,
-                            tint = ReelColors.TextSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Recent Reels",
-                            color = ReelColors.TextPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp
-                        )
-                    }
-                }
-                items(recentReels, key = { it.shortcode }) { entry ->
-                    RecentReelRow(
-                        entry = entry,
-                        onClick = { onOpenReelInput("https://www.instagram.com/reel/${entry.shortcode}/") }
-                    )
                 }
             }
         }
@@ -368,7 +428,31 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SavedSeriesCard(
+private fun SectionHeader(title: String, count: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = title,
+            color = ReelColors.TextSecondary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Text(
+            text = count.toString(),
+            color = ReelColors.TextTertiary,
+            fontSize = 12.sp,
+            style = TextStyle(fontFeatureSettings = "tnum")
+        )
+    }
+}
+
+@Composable
+private fun SavedSeriesRow(
     series: SavedSeries,
     onResume: () -> Unit,
     onDelete: () -> Unit
@@ -380,67 +464,52 @@ private fun SavedSeriesCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(ReelColors.Surface)
-            .border(1.dp, ReelColors.Border, RoundedCornerShape(16.dp))
             .clickable { onResume() }
-            .padding(12.dp),
+            .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(width = 54.dp, height = 74.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(ReelColors.SurfaceElevated),
-            contentAlignment = Alignment.Center
-        ) {
-            if (series.coverThumbnailUrl.isNotBlank()) {
-                AsyncImage(
-                    model = series.coverThumbnailUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Icon(
-                    Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = ReelColors.TextSecondary
-                )
-            }
-        }
+        ThumbnailBox(
+            url = series.coverThumbnailUrl,
+            fallbackLabel = series.username,
+            width = 50,
+            height = 64
+        )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = series.title,
                 color = ReelColors.TextPrimary,
-                fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "@${series.username} · $watched / $total watched",
+                text = "@${series.username} · $watched of $total watched",
                 color = ReelColors.TextSecondary,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(7.dp))
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                color = ReelColors.Primary,
-                trackColor = ReelColors.SurfaceElevated
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = ReelColors.ActionBg,
+                trackColor = ReelColors.Hairline
             )
         }
-        IconButton(onClick = onDelete) {
+        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
             Icon(
-                Icons.Rounded.BookmarkRemove,
+                imageVector = Icons.Rounded.DeleteOutline,
                 contentDescription = "Remove saved series",
-                tint = ReelColors.TextSecondary,
-                modifier = Modifier.size(20.dp)
+                tint = ReelColors.TextTertiary,
+                modifier = Modifier.size(18.dp)
             )
         }
     }
@@ -451,59 +520,113 @@ private fun RecentReelRow(
     entry: RecentReelEntry,
     onClick: () -> Unit
 ) {
+    val cleanCaption = entry.caption.replace(Regex("\\s+"), " ").trim()
+    val hasCaption = cleanCaption.isNotEmpty()
+    val title = if (hasCaption) cleanCaption else "Reel"
+    val timeText = formatRelativeTime(entry.watchedAtMs)
+    val meta = buildString {
+        if (entry.username.isNotBlank()) append("@${entry.username}")
+        else append(entry.shortcode)
+        if (timeText.isNotEmpty()) {
+            append(" · ")
+            append(timeText)
+        }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(ReelColors.Surface)
             .clickable { onClick() }
-            .padding(10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(width = 44.dp, height = 58.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(ReelColors.SurfaceElevated),
-            contentAlignment = Alignment.Center
-        ) {
-            if (entry.thumbnailUrl.isNotBlank()) {
-                AsyncImage(
-                    model = entry.thumbnailUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Icon(
-                    Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = ReelColors.TextSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
+        ThumbnailBox(
+            url = entry.thumbnailUrl,
+            fallbackLabel = entry.username,
+            width = 44,
+            height = 56
+        )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = if (entry.username.isNotBlank()) "@${entry.username}" else "Instagram Reel",
+                text = title,
                 color = ReelColors.TextPrimary,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                fontSize = 13.sp
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = entry.caption.replace(Regex("\\s+"), " ").trim().ifBlank { entry.shortcode },
+                text = meta,
                 color = ReelColors.TextSecondary,
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(modifier = Modifier.width(8.dp))
         Icon(
-            Icons.Rounded.PlayArrow,
-            contentDescription = "Open",
-            tint = ReelColors.Primary,
-            modifier = Modifier.size(20.dp)
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = ReelColors.TextTertiary,
+            modifier = Modifier.size(18.dp)
         )
+    }
+}
+
+@Composable
+internal fun ThumbnailBox(
+    url: String,
+    fallbackLabel: String,
+    width: Int,
+    height: Int
+) {
+    var loadFailed by remember(url) { mutableStateOf(false) }
+    val showImage = url.isNotBlank() && !loadFailed
+    val monogram = fallbackLabel.trimStart('@').firstOrNull()?.uppercaseChar()?.toString()
+
+    Box(
+        modifier = Modifier
+            .size(width = width.dp, height = height.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(ReelColors.SurfaceElevated),
+        contentAlignment = Alignment.Center
+    ) {
+        if (showImage) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                onError = { loadFailed = true }
+            )
+        } else if (monogram != null) {
+            Text(
+                text = monogram,
+                color = ReelColors.TextTertiary,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                tint = ReelColors.TextTertiary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+private fun formatRelativeTime(timestampMs: Long): String {
+    if (timestampMs <= 0L) return ""
+    val diffSec = ((System.currentTimeMillis() - timestampMs) / 1000L).coerceAtLeast(0L)
+    return when {
+        diffSec < 60L -> "Just now"
+        diffSec < 3600L -> "${diffSec / 60L}m ago"
+        diffSec < 86400L -> "${diffSec / 3600L}h ago"
+        diffSec < 172800L -> "Yesterday"
+        else -> "${diffSec / 86400L}d ago"
     }
 }

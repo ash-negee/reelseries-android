@@ -2,6 +2,8 @@ package com.personal.reelseries.ui
 
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -15,12 +17,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -28,6 +35,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -37,17 +45,18 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -55,7 +64,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -68,8 +76,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +91,7 @@ import com.personal.reelseries.data.DiagnosticLog
 import com.personal.reelseries.data.ReelItem
 import com.personal.reelseries.data.SeriesDetectionResult
 import com.personal.reelseries.data.ViewMode
+import com.personal.reelseries.instagram.IgSessionManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -147,9 +158,9 @@ fun SeriesScreen(
     onOpenLogin: () -> Unit,
     onOpenFallbackProfile: (String) -> Unit
 ) {
-    // Player height state: 0 = collapsed (browse list/grid), 1 = compact (270dp), 2 = expanded (460dp)
-    var playerSizeMode by remember { mutableIntStateOf(1) }
+    var playerSizeMode by remember { mutableIntStateOf(1) } // 0 = hidden, 1 = compact, 2 = full
     var isGridView by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
     var showDebugSheet by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
@@ -158,7 +169,6 @@ fun SeriesScreen(
         ?: state.detection?.allReelsOrdered?.firstOrNull()?.username?.takeIf { it.isNotBlank() }
         ?: "creator"
 
-    // Auto-scroll list to keep the active episode visible
     LaunchedEffect(state.currentIndex, state.activeMode, isGridView) {
         if (!isGridView && state.currentIndex >= 0) {
             listState.animateScrollToItem((state.currentIndex - 1).coerceAtLeast(0))
@@ -167,75 +177,120 @@ fun SeriesScreen(
 
     Scaffold(
         containerColor = ReelColors.Background,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = ReelColors.Surface),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                            tint = ReelColors.TextPrimary
-                        )
-                    }
-                },
-                title = {
-                    Column {
-                        Text(
-                            text = "@$creatorLabel",
-                            color = ReelColors.TextPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        val sub = when {
-                            state.isLoading -> state.statusText
-                            state.detection?.isSeriesDetected == true && state.activeMode == ViewMode.SERIES ->
-                                state.detection.title
-                            state.activeList.isNotEmpty() ->
-                                "Chronological · Older ‹ › Newer"
-                            else -> "Instagram Reel"
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ReelColors.Surface)
+                    .statusBarsPadding()
+            ) {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = ReelColors.Surface),
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = ReelColors.TextPrimary
+                            )
                         }
-                        Text(
-                            text = sub,
-                            color = ReelColors.TextSecondary,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    },
+                    title = {
+                        Column {
+                            Text(
+                                text = "@$creatorLabel",
+                                color = ReelColors.TextPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val sub = when {
+                                state.isLoading -> state.statusText
+                                state.detection?.isSeriesDetected == true && state.activeMode == ViewMode.SERIES ->
+                                    state.detection.title
+                                state.activeList.isNotEmpty() ->
+                                    "All reels · older to newer"
+                                else -> "Instagram Reel"
+                            }
+                            Text(
+                                text = sub,
+                                color = ReelColors.TextSecondary,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { onOpenInInstagram(playingUrl) },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = "Open in Instagram",
+                                tint = ReelColors.TextPrimary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onToggleSave,
+                            enabled = state.detection != null,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                if (state.isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                contentDescription = "Save series",
+                                tint = if (state.isSaved) ReelColors.ActionBg else ReelColors.TextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Box {
+                            IconButton(
+                                onClick = { showOverflowMenu = true },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.MoreVert,
+                                    contentDescription = "More options",
+                                    tint = ReelColors.TextSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showOverflowMenu,
+                                onDismissRequest = { showOverflowMenu = false },
+                                modifier = Modifier.background(ReelColors.SurfaceElevated)
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Refresh list", color = ReelColors.TextPrimary, fontSize = 14.sp) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onRefresh()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Open profile in browser", color = ReelColors.TextPrimary, fontSize = 14.sp) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenFallbackProfile("https://www.instagram.com/$creatorLabel/reels/")
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Diagnostics", color = ReelColors.TextSecondary, fontSize = 14.sp) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showDebugSheet = true
+                                    }
+                                )
+                            }
+                        }
                     }
-                },
-                actions = {
-                    IconButton(onClick = { onOpenInInstagram(playingUrl) }) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.OpenInNew,
-                            contentDescription = "Open in Instagram",
-                            tint = ReelColors.TextPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onToggleSave,
-                        enabled = state.detection != null
-                    ) {
-                        Icon(
-                            if (state.isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                            contentDescription = "Save series",
-                            tint = if (state.isSaved) ReelColors.Primary else ReelColors.TextPrimary,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                    IconButton(onClick = { showDebugSheet = true }) {
-                        Icon(
-                            Icons.Rounded.BugReport,
-                            contentDescription = "Debug info",
-                            tint = ReelColors.TextSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            )
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = ReelColors.Hairline)
+            }
         },
         bottomBar = {
             PrevNextBottomBar(
@@ -256,11 +311,11 @@ fun SeriesScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Inline Reel WebView player (collapsible so users can browse episodes comfortably)
+            // Inline Reel WebView player (collapsible)
             val playerHeight = when (playerSizeMode) {
                 0 -> 0.dp
-                1 -> 265.dp
-                else -> 445.dp
+                1 -> 260.dp
+                else -> 440.dp
             }
             Column(
                 modifier = Modifier
@@ -285,18 +340,17 @@ fun SeriesScreen(
                                     settings.loadWithOverviewMode = true
                                     settings.cacheMode = WebSettings.LOAD_DEFAULT
                                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                                    settings.userAgentString = com.personal.reelseries.instagram.IgSessionManager
+                                    settings.userAgentString = IgSessionManager
                                         .buildUserAgent(settings.userAgentString.orEmpty(), desktop = false)
                                     CookieManager.getInstance().setAcceptCookie(true)
                                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                                    webChromeClient = android.webkit.WebChromeClient()
+                                    webChromeClient = WebChromeClient()
                                     webViewClient = object : WebViewClient() {
                                         override fun shouldOverrideUrlLoading(
                                             view: WebView?,
-                                            request: android.webkit.WebResourceRequest?
+                                            request: WebResourceRequest?
                                         ): Boolean {
-                                            return com.personal.reelseries.instagram.IgSessionManager
-                                                .isExternalAppScheme(request?.url?.toString())
+                                            return IgSessionManager.isExternalAppScheme(request?.url?.toString())
                                         }
                                     }
                                     tag = playingUrl
@@ -312,22 +366,21 @@ fun SeriesScreen(
                         )
                     }
                 }
-                // Slim player resize / Open in IG control strip
+                // Slim utility bar beneath player
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(38.dp)
                         .background(ReelColors.Surface)
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                playerSizeMode = (playerSizeMode + 1) % 3
-                            }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { playerSizeMode = (playerSizeMode + 1) % 3 }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -339,84 +392,87 @@ fun SeriesScreen(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = when (playerSizeMode) {
-                                0 -> "Show player"
-                                1 -> "Expand player"
-                                else -> "Hide player"
+                                0 -> "Show video"
+                                1 -> "Expand"
+                                else -> "Hide video"
                             },
                             color = ReelColors.TextSecondary,
-                            fontSize = 12.sp
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(
-                            onClick = onRefresh,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.Refresh,
-                                contentDescription = null,
-                                tint = ReelColors.TextSecondary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text("Refresh", color = ReelColors.TextSecondary, fontSize = 12.sp)
-                        }
-                        TextButton(
-                            onClick = { onOpenInInstagram(playingUrl) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                        ) {
-                            Text(
-                                "Open in IG",
-                                color = ReelColors.Primary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
+                    Text(
+                        text = "Open in Instagram",
+                        color = ReelColors.TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { onOpenInInstagram(playingUrl) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
+                HorizontalDivider(thickness = 0.5.dp, color = ReelColors.Hairline)
             }
 
-            // Mode switcher & List/Grid toggle
+            // Recessed segmented mode switcher + List/Grid toggle
             val detection = state.detection
             if (detection != null && !state.isLoading) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(ReelColors.Background)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (detection.isSeriesDetected) {
-                            ModePill(
-                                label = "Series (${detection.seriesReels.size})",
+                    if (detection.isSeriesDetected) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(ReelColors.SurfaceElevated)
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            SegmentButton(
+                                label = "Series · ${detection.seriesReels.size}",
                                 selected = state.activeMode == ViewMode.SERIES,
                                 onClick = { onModeChange(ViewMode.SERIES) }
                             )
+                            SegmentButton(
+                                label = "All · ${detection.allReelsOrdered.size}",
+                                selected = state.activeMode == ViewMode.ALL_REELS,
+                                onClick = { onModeChange(ViewMode.ALL_REELS) }
+                            )
                         }
-                        ModePill(
-                            label = "All Reels (${detection.allReelsOrdered.size})",
-                            selected = state.activeMode == ViewMode.ALL_REELS || !detection.isSeriesDetected,
-                            onClick = { onModeChange(ViewMode.ALL_REELS) }
+                    } else {
+                        Text(
+                            text = "All reels · ${detection.allReelsOrdered.size}",
+                            color = ReelColors.TextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            style = TextStyle(fontFeatureSettings = "tnum")
                         )
                     }
+
                     IconButton(
                         onClick = { isGridView = !isGridView },
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ReelColors.SurfaceElevated)
                     ) {
                         Icon(
                             if (isGridView) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
-                            contentDescription = "Toggle grid view",
-                            tint = ReelColors.TextSecondary,
-                            modifier = Modifier.size(20.dp)
+                            contentDescription = "Toggle list or grid",
+                            tint = ReelColors.TextPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
 
-            // Content body: Loading / Login prompt / Error / List or Grid
+            // Body
             when {
                 state.isLoading -> {
                     Box(
@@ -430,17 +486,16 @@ fun SeriesScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.padding(24.dp)
                         ) {
-                            CircularProgressIndicator(color = ReelColors.Primary)
+                            CircularProgressIndicator(
+                                color = ReelColors.ActionBg,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(28.dp)
+                            )
                             Text(
                                 text = state.statusText,
                                 color = ReelColors.TextPrimary,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = "Finding Reels before & after this one…",
-                                color = ReelColors.TextSecondary,
-                                fontSize = 12.sp
                             )
                         }
                     }
@@ -451,29 +506,32 @@ fun SeriesScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .padding(24.dp),
+                            .padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            "Sign in to Instagram once",
+                            "Sign in to Instagram",
                             color = ReelColors.TextPrimary,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            state.errorText ?: "ReelSeries needs your on-device Instagram login to find adjacent Reels.",
+                            state.errorText ?: "Sign in once on your phone so ReelSeries can load creator Reels.",
                             color = ReelColors.TextSecondary,
                             fontSize = 13.sp
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(18.dp))
                         Button(
                             onClick = onOpenLogin,
-                            colors = ButtonDefaults.buttonColors(containerColor = ReelColors.Primary),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ReelColors.ActionBg,
+                                contentColor = ReelColors.ActionFg
+                            ),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Sign in to Instagram", fontWeight = FontWeight.SemiBold)
+                            Text("Sign in", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -483,7 +541,7 @@ fun SeriesScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .padding(24.dp),
+                            .padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -494,16 +552,19 @@ fun SeriesScreen(
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = onRefresh, shape = RoundedCornerShape(12.dp)) {
+                            OutlinedButton(onClick = onRefresh, shape = RoundedCornerShape(10.dp)) {
                                 Text("Retry", color = ReelColors.TextPrimary)
                             }
                             if (!state.fallbackUrl.isNullOrBlank()) {
                                 Button(
                                     onClick = { onOpenFallbackProfile(state.fallbackUrl) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = ReelColors.Primary),
-                                    shape = RoundedCornerShape(12.dp)
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = ReelColors.ActionBg,
+                                        contentColor = ReelColors.ActionFg
+                                    ),
+                                    shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text("Open Profile")
+                                    Text("Open profile")
                                 }
                             }
                         }
@@ -512,26 +573,23 @@ fun SeriesScreen(
 
                 isGridView -> {
                     val items = state.activeList
-                    Column(modifier = Modifier.weight(1f)) {
-                        if (state.note.isNotBlank()) {
-                            InfoNoteBanner(state.note)
-                        }
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(3),
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            itemsIndexed(items, key = { _, r -> r.shortcode }) { idx, reel ->
-                                ReelGridTile(
-                                    index = idx + 1,
-                                    reel = reel,
-                                    isCurrent = reel.shortcode == state.currentShortcode,
-                                    isWatched = reel.shortcode in state.watchedShortcodes,
-                                    onClick = { onSelectReel(reel) }
-                                )
-                            }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        itemsIndexed(items, key = { _, r -> r.shortcode }) { idx, reel ->
+                            ReelGridTile(
+                                index = idx + 1,
+                                reel = reel,
+                                isCurrent = reel.shortcode == state.currentShortcode,
+                                isWatched = reel.shortcode in state.watchedShortcodes,
+                                onClick = { onSelectReel(reel) }
+                            )
                         }
                     }
                 }
@@ -542,20 +600,10 @@ fun SeriesScreen(
                         state = listState,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .weight(1f)
+                            .background(ReelColors.Surface),
+                        contentPadding = PaddingValues(bottom = 12.dp)
                     ) {
-                        if (detection != null && !detection.isSeriesDetected) {
-                            item {
-                                InfoNoteBanner(
-                                    "No caption series spotted — showing All Reels in posting order so Prev / Next still works."
-                                )
-                            }
-                        } else if (state.note.isNotBlank()) {
-                            item { InfoNoteBanner(state.note) }
-                        }
-
                         itemsIndexed(items, key = { _, r -> r.shortcode }) { idx, reel ->
                             EpisodeRow(
                                 position = idx + 1,
@@ -565,6 +613,11 @@ fun SeriesScreen(
                                 onClick = { onSelectReel(reel) },
                                 onOpenInIg = { onOpenInInstagram(reel.url) }
                             )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 74.dp),
+                                thickness = 0.5.dp,
+                                color = ReelColors.Hairline
+                            )
                         }
 
                         if (state.hasMore) {
@@ -572,23 +625,23 @@ fun SeriesScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 10.dp),
+                                        .padding(vertical = 14.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     OutlinedButton(
                                         onClick = onLoadMore,
                                         enabled = !state.isLoadingMore,
-                                        shape = RoundedCornerShape(12.dp)
+                                        shape = RoundedCornerShape(10.dp)
                                     ) {
                                         if (state.isLoadingMore) {
                                             CircularProgressIndicator(
-                                                modifier = Modifier.size(16.dp),
+                                                modifier = Modifier.size(15.dp),
                                                 strokeWidth = 2.dp,
-                                                color = ReelColors.Primary
+                                                color = ReelColors.TextPrimary
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
                                         }
-                                        Text("Load older Reels", color = ReelColors.TextPrimary)
+                                        Text("Load older Reels", color = ReelColors.TextPrimary, fontSize = 13.sp)
                                     }
                                 }
                             }
@@ -612,30 +665,31 @@ fun SeriesScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "Diagnostic Info (no cookies or tokens shown)",
+                    "Diagnostics",
                     color = ReelColors.TextPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
+                    fontSize = 16.sp
                 )
                 Text(
-                    "Tier: ${state.tierUsed.ifBlank { "none" }} · Mode: ${state.activeMode.name} · Reels: ${state.activeList.size}",
+                    "Tier: ${state.tierUsed.ifBlank { "none" }} · Mode: ${state.activeMode.name} · Count: ${state.activeList.size}",
                     color = ReelColors.TextSecondary,
                     fontSize = 12.sp
                 )
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(240.dp)
+                        .height(220.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(ReelColors.Background)
+                        .border(0.5.dp, ReelColors.Hairline, RoundedCornerShape(12.dp))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (diagnostics.isEmpty()) {
                         item {
                             Text(
-                                "No diagnostic logs yet.",
-                                color = ReelColors.TextSecondary,
+                                "No logs recorded yet.",
+                                color = ReelColors.TextTertiary,
                                 fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace
                             )
@@ -657,39 +711,28 @@ fun SeriesScreen(
 }
 
 @Composable
-private fun ModePill(
+private fun SegmentButton(
     label: String,
     selected: Boolean,
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(50),
-        color = if (selected) ReelColors.Primary else ReelColors.SurfaceElevated,
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) ReelColors.ActionBg else Color.Transparent,
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(8.dp))
             .clickable { onClick() }
     ) {
         Text(
             text = label,
-            color = if (selected) Color.White else ReelColors.TextSecondary,
+            color = if (selected) ReelColors.ActionFg else ReelColors.TextSecondary,
             fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
-    }
-}
-
-@Composable
-private fun InfoNoteBanner(text: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(ReelColors.SurfaceElevated)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-        Text(text = text, color = ReelColors.TextSecondary, fontSize = 12.sp)
     }
 }
 
@@ -702,97 +745,117 @@ private fun EpisodeRow(
     onClick: () -> Unit,
     onOpenInIg: () -> Unit
 ) {
-    val bg = if (isCurrent) ReelColors.Primary.copy(alpha = 0.16f) else ReelColors.Surface
-    val borderColor = if (isCurrent) ReelColors.Primary else ReelColors.Border
+    val bg = if (isCurrent) ReelColors.SurfaceElevated else ReelColors.Surface
+    val cleanCaption = reel.caption.replace(Regex("\\s+"), " ").trim()
+    val hasCaption = cleanCaption.isNotEmpty()
+    val primaryText = if (hasCaption) cleanCaption else "Reel $position"
+    val dateLabel = formatDate(reel.timestamp)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
             .background(bg)
-            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
             .clickable { onClick() }
-            .padding(10.dp),
+            .height(78.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Subtle 3dp active indicator bar on the left edge
         Box(
             modifier = Modifier
-                .size(width = 50.dp, height = 68.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(ReelColors.SurfaceElevated),
-            contentAlignment = Alignment.Center
-        ) {
-            if (reel.thumbnailUrl.isNotBlank()) {
-                AsyncImage(
-                    model = reel.thumbnailUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Icon(
-                    Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = ReelColors.TextSecondary
-                )
-            }
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(if (isCurrent) ReelColors.PlayingAccent else Color.Transparent)
+        )
+        Spacer(modifier = Modifier.width(11.dp))
+
+        Box {
+            ThumbnailBox(
+                url = reel.thumbnailUrl,
+                fallbackLabel = reel.episodeNumber?.toString() ?: position.toString(),
+                width = 46,
+                height = 60
+            )
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
+                    .align(Alignment.BottomStart)
                     .padding(3.dp)
-                    .clip(RoundedCornerShape(5.dp))
+                    .clip(RoundedCornerShape(4.dp))
                     .background(Color.Black.copy(alpha = 0.72f))
                     .padding(horizontal = 4.dp, vertical = 1.dp)
             ) {
                 Text(
-                    text = reel.episodeNumber?.let { "#$it" } ?: "$position",
+                    text = reel.episodeNumber?.let { "$it" } ?: "$position",
                     color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }
         }
+
         Spacer(modifier = Modifier.width(12.dp))
+
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
                     Text(
-                        "PLAYING · ",
-                        color = ReelColors.Primary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        text = "Now playing",
+                        color = ReelColors.PlayingAccent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (dateLabel.isNotEmpty()) {
+                        Text(
+                            text = " · $dateLabel",
+                            color = ReelColors.TextTertiary,
+                            fontSize = 11.sp
+                        )
+                    }
+                } else {
+                    Text(
+                        text = if (dateLabel.isNotEmpty()) dateLabel else "#$position",
+                        color = ReelColors.TextTertiary,
+                        fontSize = 11.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum")
                     )
                 }
-                Text(
-                    text = formatDate(reel.timestamp),
-                    color = ReelColors.TextSecondary,
-                    fontSize = 11.sp
-                )
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = reel.displayCaption(),
-                color = ReelColors.TextPrimary,
+                text = primaryText,
+                color = if (isCurrent) ReelColors.TextPrimary else ReelColors.TextPrimary.copy(alpha = 0.9f),
                 fontSize = 13.sp,
+                fontWeight = if (isCurrent) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 2,
+                lineHeight = 17.sp,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(modifier = Modifier.width(6.dp))
-        if (isWatched) {
-            Icon(
-                Icons.Rounded.CheckCircle,
-                contentDescription = "Watched",
-                tint = ReelColors.Success,
-                modifier = Modifier.size(18.dp)
-            )
+
+        if (isWatched && !isCurrent) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(ReelColors.Success.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Watched",
+                    tint = ReelColors.Success,
+                    modifier = Modifier.size(12.dp)
+                )
+            }
         }
-        IconButton(onClick = onOpenInIg, modifier = Modifier.size(32.dp)) {
+
+        IconButton(onClick = onOpenInIg, modifier = Modifier.size(38.dp)) {
             Icon(
-                Icons.AutoMirrored.Rounded.OpenInNew,
-                contentDescription = "Open in IG",
-                tint = ReelColors.TextSecondary,
-                modifier = Modifier.size(17.dp)
+                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                contentDescription = "Open in Instagram",
+                tint = ReelColors.TextTertiary,
+                modifier = Modifier.size(16.dp)
             )
         }
     }
@@ -806,60 +869,79 @@ private fun ReelGridTile(
     isWatched: Boolean,
     onClick: () -> Unit
 ) {
+    var failed by remember(reel.thumbnailUrl) { mutableStateOf(false) }
+
     Box(
         modifier = Modifier
-            .aspectRatio(0.72f)
-            .clip(RoundedCornerShape(10.dp))
+            .aspectRatio(0.75f)
             .background(ReelColors.SurfaceElevated)
-            .border(
-                width = if (isCurrent) 2.dp else 1.dp,
-                color = if (isCurrent) ReelColors.Primary else ReelColors.Border,
-                shape = RoundedCornerShape(10.dp)
+            .then(
+                if (isCurrent) Modifier.border(2.dp, ReelColors.ActionBg)
+                else Modifier
             )
             .clickable { onClick() }
     ) {
-        if (reel.thumbnailUrl.isNotBlank()) {
+        if (reel.thumbnailUrl.isNotBlank() && !failed) {
             AsyncImage(
                 model = reel.thumbnailUrl,
-                contentDescription = reel.displayCaption(),
+                contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                onError = { failed = true }
             )
         } else {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    reel.displayCaption().take(24),
-                    color = ReelColors.TextSecondary,
-                    fontSize = 10.sp,
-                    modifier = Modifier.padding(6.dp)
+                    text = reel.episodeNumber?.let { "$it" } ?: "$index",
+                    color = ReelColors.TextTertiary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }
         }
+
+        // Bottom scrim for readable index label
         Box(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(5.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (isCurrent) ReelColors.Primary else Color.Black.copy(alpha = 0.72f))
-                .padding(horizontal = 5.dp, vertical = 2.dp)
-        ) {
-            Text(
-                text = reel.episodeNumber?.let { "Ep $it" } ?: "$index",
-                color = Color.White,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+                .fillMaxWidth()
+                .height(34.dp)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))
+                    )
+                )
+        )
+
+        Text(
+            text = reel.episodeNumber?.let { "Ep $it" } ?: "$index",
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 6.dp, vertical = 5.dp)
+        )
+
         if (isWatched) {
-            Icon(
-                Icons.Rounded.CheckCircle,
-                contentDescription = "Watched",
-                tint = ReelColors.Success,
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(5.dp)
+                    .padding(6.dp)
                     .size(16.dp)
-            )
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.65f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Watched",
+                    tint = ReelColors.Success,
+                    modifier = Modifier.size(11.dp)
+                )
+            }
         }
     }
 }
@@ -875,80 +957,102 @@ private fun PrevNextBottomBar(
     onPrev: () -> Unit,
     onNext: () -> Unit
 ) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(ReelColors.Surface)
-            .border(1.dp, ReelColors.Border)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .navigationBarsPadding()
     ) {
-        OutlinedButton(
-            onClick = onPrev,
-            enabled = canPrev,
-            shape = RoundedCornerShape(12.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+        HorizontalDivider(thickness = 0.5.dp, color = ReelColors.Hairline)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(68.dp)
+                .background(ReelColors.Surface)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = if (canPrev) ReelColors.TextPrimary else ReelColors.TextSecondary.copy(alpha = 0.35f)
-            )
-            Text(
-                "Prev",
-                color = if (canPrev) ReelColors.TextPrimary else ReelColors.TextSecondary.copy(alpha = 0.35f),
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val posText = if (currentIndex >= 0 && totalCount > 0) {
-                val epLabel = currentReel?.episodeNumber?.let { if (isSeriesMode) "Ep $it · " else "" } ?: ""
-                "$epLabel${currentIndex + 1} / $totalCount"
-            } else {
-                "—"
+            Row(
+                modifier = Modifier
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (canPrev) ReelColors.SurfaceElevated else Color.Transparent)
+                    .border(
+                        width = 0.5.dp,
+                        color = if (canPrev) ReelColors.Hairline else Color.Transparent,
+                        shape = RoundedCornerShape(11.dp)
+                    )
+                    .clickable(enabled = canPrev) { onPrev() }
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    contentDescription = null,
+                    tint = if (canPrev) ReelColors.TextPrimary else ReelColors.TextTertiary.copy(alpha = 0.4f),
+                    modifier = Modifier.size(19.dp)
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+                Text(
+                    text = "Prev",
+                    color = if (canPrev) ReelColors.TextPrimary else ReelColors.TextTertiary.copy(alpha = 0.4f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
-            Text(
-                text = posText,
-                color = ReelColors.TextPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = if (isSeriesMode) "Series" else "Older ‹ › Newer",
-                color = ReelColors.TextSecondary,
-                fontSize = 10.sp
-            )
-        }
 
-        Button(
-            onClick = onNext,
-            enabled = canNext,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ReelColors.Primary,
-                disabledContainerColor = ReelColors.SurfaceElevated
-            ),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-        ) {
-            Text(
-                "Next",
-                fontWeight = FontWeight.SemiBold
-            )
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val posText = if (currentIndex >= 0 && totalCount > 0) {
+                    val epPrefix = currentReel?.episodeNumber?.let { if (isSeriesMode) "Ep $it · " else "" } ?: ""
+                    "$epPrefix${currentIndex + 1} / $totalCount"
+                } else {
+                    "—"
+                }
+                Text(
+                    text = posText,
+                    color = ReelColors.TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                )
+                Text(
+                    text = if (isSeriesMode) "Series" else "Posting order",
+                    color = ReelColors.TextTertiary,
+                    fontSize = 11.sp
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (canNext) ReelColors.ActionBg else ReelColors.SurfaceElevated.copy(alpha = 0.5f))
+                    .clickable(enabled = canNext) { onNext() }
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Next",
+                    color = if (canNext) ReelColors.ActionFg else ReelColors.TextTertiary.copy(alpha = 0.4f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = if (canNext) ReelColors.ActionFg else ReelColors.TextTertiary.copy(alpha = 0.4f),
+                    modifier = Modifier.size(19.dp)
+                )
+            }
         }
     }
 }
 
 private fun formatDate(epochSeconds: Long): String {
-    if (epochSeconds <= 0L) return "Reel"
+    if (epochSeconds <= 0L) return ""
     return runCatching {
         SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(epochSeconds * 1000L))
-    }.getOrDefault("Reel")
+    }.getOrDefault("")
 }

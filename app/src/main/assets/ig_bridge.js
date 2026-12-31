@@ -30,11 +30,13 @@
     try {
       const candidates = media?.image_versions2?.candidates;
       if (Array.isArray(candidates) && candidates.length > 0) {
-        // Pick a reasonably sized candidate (~480-720px) for fast grid scrolling
         const sorted = candidates.slice().sort((a, b) => (a.width || 0) - (b.width || 0));
         const mid = sorted.find(c => (c.width || 0) >= 360) || sorted[sorted.length - 1];
-        return mid?.url || "";
+        if (mid?.url) return mid.url;
       }
+      const firstFrame = media?.image_versions2?.additional_candidates?.first_frame?.url;
+      if (firstFrame) return firstFrame;
+      if (media?.thumbnail_url) return media.thumbnail_url;
       const firstCar = media?.carousel_media?.[0]?.image_versions2?.candidates?.[0];
       return firstCar?.url || "";
     } catch (_) {
@@ -274,11 +276,13 @@
 
         const img = a.querySelector("img");
         const username = m[1] || fallbackUsername || "";
+        const thumbUrl = img?.currentSrc || img?.getAttribute("src") || "";
+        const altText = img?.getAttribute("alt") || a.getAttribute("aria-label") || "";
         items.push({
           shortcode,
           username,
-          caption: img?.getAttribute("alt") || "",
-          thumbnailUrl: img?.getAttribute("src") || "",
+          caption: altText,
+          thumbnailUrl: thumbUrl,
           timestamp: 0
         });
       }
