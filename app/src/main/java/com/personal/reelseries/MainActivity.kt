@@ -86,6 +86,14 @@ class MainActivity : ComponentActivity() {
                                 store.removeSavedSeries(id)
                                 reloadHomeData()
                             },
+                            onRemoveRecentReel = { shortcode ->
+                                store.removeRecentReel(shortcode)
+                                reloadHomeData()
+                            },
+                            onClearRecentReels = {
+                                store.clearRecentReels()
+                                reloadHomeData()
+                            },
                             onOpenLogin = {
                                 returnScreenAfterLogin = AppScreen.Home
                                 currentScreen = AppScreen.Web(
@@ -294,7 +302,7 @@ class MainActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             val outcome = repository.loadMoreReels(
-                username = activeUsername,
+                username = activeUsername.ifBlank { activeAnchorHint.orEmpty() },
                 userId = activeUserId,
                 cursor = activeCursor,
                 anchorShortcode = current.anchorShortcode
@@ -302,12 +310,15 @@ class MainActivity : ComponentActivity() {
             when (outcome) {
                 is FetchOutcome.Success -> {
                     activeCursor = outcome.nextCursor
+                    if (outcome.anchorReel.username.isNotBlank()) activeUsername = outcome.anchorReel.username
+                    if (!outcome.userId.isNullOrBlank()) activeUserId = outcome.userId
                     val detection = SeriesDetector.detect(current.anchorShortcode, outcome.creatorReels)
                     seriesState = seriesState?.copy(
                         isLoadingMore = false,
+                        tierUsed = outcome.tierUsed,
                         detection = detection,
                         hasMore = outcome.hasMore,
-                        note = "Loaded ${detection.allReelsOrdered.size} Reels"
+                        note = outcome.note.ifBlank { "Loaded ${detection.allReelsOrdered.size} Reels" }
                     )
                 }
 

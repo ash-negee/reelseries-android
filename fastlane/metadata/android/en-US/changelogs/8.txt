@@ -1,0 +1,4 @@
+• Added individual remove (×) buttons and a Clear all action (with confirmation) for Recent Reels on the Home screen.
+• Moved the "Load older Reels" button above the first Reel in both list and grid views to match older-to-newer ordering.
+• Fixed the "Load older Reels" pagination bug (added DOM-scroll fallback and stalled-cursor handling) and improved feedback status messages.
+• Fixed the initial fetch off-by-one bug and improved episode grouping so more Reels in a series are detected automatically.

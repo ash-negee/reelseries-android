@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -171,7 +172,8 @@ fun SeriesScreen(
 
     LaunchedEffect(state.currentIndex, state.activeMode, isGridView) {
         if (!isGridView && state.currentIndex >= 0) {
-            listState.animateScrollToItem((state.currentIndex - 1).coerceAtLeast(0))
+            val topOffset = if (state.hasMore) 1 else 0
+            listState.animateScrollToItem((state.currentIndex + topOffset - 1).coerceAtLeast(0))
         }
     }
 
@@ -470,6 +472,19 @@ fun SeriesScreen(
                         )
                     }
                 }
+                if (state.note.isNotBlank()) {
+                    Text(
+                        text = state.note,
+                        color = ReelColors.TextTertiary,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ReelColors.Background)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                    )
+                }
             }
 
             // Body
@@ -582,6 +597,14 @@ fun SeriesScreen(
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        if (state.hasMore) {
+                            item(key = "load_older_grid", span = { GridItemSpan(maxLineSpan) }) {
+                                LoadOlderReelsRow(
+                                    isLoadingMore = state.isLoadingMore,
+                                    onLoadMore = onLoadMore
+                                )
+                            }
+                        }
                         itemsIndexed(items, key = { _, r -> r.shortcode }) { idx, reel ->
                             ReelGridTile(
                                 index = idx + 1,
@@ -604,6 +627,16 @@ fun SeriesScreen(
                             .background(ReelColors.Surface),
                         contentPadding = PaddingValues(bottom = 12.dp)
                     ) {
+                        if (state.hasMore) {
+                            item(key = "load_older_list") {
+                                LoadOlderReelsRow(
+                                    isLoadingMore = state.isLoadingMore,
+                                    onLoadMore = onLoadMore
+                                )
+                                HorizontalDivider(thickness = 0.5.dp, color = ReelColors.Hairline)
+                            }
+                        }
+
                         itemsIndexed(items, key = { _, r -> r.shortcode }) { idx, reel ->
                             EpisodeRow(
                                 position = idx + 1,
@@ -618,33 +651,6 @@ fun SeriesScreen(
                                 thickness = 0.5.dp,
                                 color = ReelColors.Hairline
                             )
-                        }
-
-                        if (state.hasMore) {
-                            item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 14.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    OutlinedButton(
-                                        onClick = onLoadMore,
-                                        enabled = !state.isLoadingMore,
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        if (state.isLoadingMore) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(15.dp),
-                                                strokeWidth = 2.dp,
-                                                color = ReelColors.TextPrimary
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                        }
-                                        Text("Load older Reels", color = ReelColors.TextPrimary, fontSize = 13.sp)
-                                    }
-                                }
-                            }
                         }
                     }
                 }
@@ -705,6 +711,53 @@ fun SeriesScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadOlderReelsRow(
+    isLoadingMore: Boolean,
+    onLoadMore: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ReelColors.Surface)
+            .clickable(enabled = !isLoadingMore) { onLoadMore() }
+            .padding(vertical = 11.dp, horizontal = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (isLoadingMore) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 1.8.dp,
+                    color = ReelColors.TextPrimary
+                )
+                Text(
+                    text = "Loading older Reels…",
+                    color = ReelColors.TextSecondary,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                    contentDescription = null,
+                    tint = ReelColors.TextSecondary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "Load older Reels",
+                    color = ReelColors.TextPrimary,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
         }
     }

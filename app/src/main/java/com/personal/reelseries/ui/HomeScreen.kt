@@ -86,6 +86,8 @@ fun HomeScreen(
     onOpenReelInput: (String) -> Unit,
     onResumeSeries: (SavedSeries) -> Unit,
     onDeleteSeries: (String) -> Unit,
+    onRemoveRecentReel: (String) -> Unit = {},
+    onClearRecentReels: () -> Unit = {},
     onOpenLogin: () -> Unit,
     onCheckForUpdates: () -> Unit = {},
     onDownloadUpdate: (AvailableUpdate) -> Unit = {},
@@ -95,6 +97,7 @@ fun HomeScreen(
     var inputText by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf<String?>(null) }
     var showReleaseNotes by remember { mutableStateOf(false) }
+    var showClearRecentConfirm by remember { mutableStateOf(false) }
 
     fun submitInput() {
         val parsed = UrlExtractor.extractFromText(inputText)
@@ -397,7 +400,12 @@ fun HomeScreen(
             if (recentReels.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SectionHeader(title = "Recent", count = recentReels.size)
+                        SectionHeader(
+                            title = "Recent",
+                            count = recentReels.size,
+                            actionLabel = "Clear all",
+                            onAction = { showClearRecentConfirm = true }
+                        )
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -408,7 +416,8 @@ fun HomeScreen(
                             recentReels.forEachIndexed { index, entry ->
                                 RecentReelRow(
                                     entry = entry,
-                                    onClick = { onOpenReelInput("https://www.instagram.com/reel/${entry.shortcode}/") }
+                                    onClick = { onOpenReelInput("https://www.instagram.com/reel/${entry.shortcode}/") },
+                                    onRemove = { onRemoveRecentReel(entry.shortcode) }
                                 )
                                 if (index < recentReels.lastIndex) {
                                     HorizontalDivider(
@@ -534,6 +543,50 @@ fun HomeScreen(
                     )
                 ) {
                     Text("Download", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
+    }
+
+    if (showClearRecentConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearRecentConfirm = false },
+            containerColor = ReelColors.Surface,
+            titleContentColor = ReelColors.TextPrimary,
+            textContentColor = ReelColors.TextSecondary,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Text(
+                    text = "Clear recent Reels?",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
+            text = {
+                Text(
+                    text = "This removes all ${recentReels.size} items from your Recent list. Your saved series stay untouched.",
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearRecentConfirm = false }) {
+                    Text("Cancel", color = ReelColors.TextSecondary)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearRecentConfirm = false
+                        onClearRecentReels()
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ReelColors.Danger,
+                        contentColor = ReelColors.TextPrimary
+                    )
+                ) {
+                    Text("Clear all", fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -698,7 +751,12 @@ private fun UpdateFooterPill(
 }
 
 @Composable
-private fun SectionHeader(title: String, count: Int) {
+private fun SectionHeader(
+    title: String,
+    count: Int,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -706,18 +764,35 @@ private fun SectionHeader(title: String, count: Int) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = title,
-            color = ReelColors.TextSecondary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
-        )
-        Text(
-            text = count.toString(),
-            color = ReelColors.TextTertiary,
-            fontSize = 12.sp,
-            style = TextStyle(fontFeatureSettings = "tnum")
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = title,
+                color = ReelColors.TextSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = count.toString(),
+                color = ReelColors.TextTertiary,
+                fontSize = 12.sp,
+                style = TextStyle(fontFeatureSettings = "tnum")
+            )
+        }
+        if (actionLabel != null && onAction != null) {
+            Text(
+                text = actionLabel,
+                color = ReelColors.TextTertiary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { onAction() }
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+        }
     }
 }
 
@@ -788,7 +863,8 @@ private fun SavedSeriesRow(
 @Composable
 private fun RecentReelRow(
     entry: RecentReelEntry,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onRemove: () -> Unit
 ) {
     val cleanCaption = entry.caption.replace(Regex("\\s+"), " ").trim()
     val hasCaption = cleanCaption.isNotEmpty()
@@ -807,7 +883,7 @@ private fun RecentReelRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ThumbnailBox(
@@ -835,13 +911,14 @@ private fun RecentReelRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = ReelColors.TextTertiary,
-            modifier = Modifier.size(18.dp)
-        )
+        IconButton(onClick = onRemove, modifier = Modifier.size(34.dp)) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Remove from recent",
+                tint = ReelColors.TextTertiary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 

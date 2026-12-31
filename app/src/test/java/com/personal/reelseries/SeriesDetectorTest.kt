@@ -95,4 +95,32 @@ class SeriesDetectorTest {
         assertEquals(10, SeriesDetector.parseEpisodeMarker("2/10 easy tricks")?.totalCount)
         assertEquals(7, SeriesDetector.parseEpisodeMarker("#7 quick tip")?.episodeNumber)
     }
+
+    @Test
+    fun groupsDaySeriesWithUniqueCaptionsAndSameTotal() {
+        val reels = listOf(
+            ReelItem("d1", "wood", timestamp = 1_000_000L, caption = "Day 1/30: Cutting walnut boards"),
+            ReelItem("u1", "wood", timestamp = 1_086_400L, caption = "Morning coffee in the shop"),
+            ReelItem("d2", "wood", timestamp = 1_172_800L, caption = "Day 2/30: Sanding edges smooth"),
+            ReelItem("d3", "wood", timestamp = 1_259_200L, caption = "Day 3/30: Applying matte oil")
+        )
+
+        val result = SeriesDetector.detect("d2", reels)
+        assertTrue(result.isSeriesDetected)
+        assertEquals(listOf("d1", "d2", "d3"), result.seriesReels.map { it.shortcode })
+    }
+
+    @Test
+    fun groupsPartSeriesWithUniqueCaptionsPostedCloseTogether() {
+        val reels = listOf(
+            ReelItem("p1", "builder", timestamp = 1_000_000L, caption = "Part 1: Unboxing the frame"),
+            ReelItem("p2", "builder", timestamp = 1_086_400L, caption = "Part 2: Wiring the controller"),
+            ReelItem("p3", "builder", timestamp = 1_259_200L, caption = "Part 3: Final desk tour"),
+            ReelItem("old", "builder", timestamp = 5_000_000L, caption = "Part 4: Unrelated vacation recap")
+        )
+
+        val result = SeriesDetector.detect("p2", reels)
+        assertTrue(result.isSeriesDetected)
+        assertEquals(listOf("p1", "p2", "p3"), result.seriesReels.map { it.shortcode })
+    }
 }

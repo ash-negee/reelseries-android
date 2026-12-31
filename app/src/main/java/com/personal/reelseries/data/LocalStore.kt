@@ -232,6 +232,27 @@ class LocalStore(context: Context) {
         atomicWrite(recentFile, arr.toString())
     }
 
+    fun removeRecentReel(shortcode: String) = synchronized(lock) {
+        if (shortcode.isBlank()) return
+        val current = getRecentReels().filterNot { it.shortcode == shortcode }
+        val arr = JSONArray()
+        current.forEach { entry ->
+            arr.put(
+                JSONObject()
+                    .put("shortcode", entry.shortcode)
+                    .put("username", entry.username)
+                    .put("caption", entry.caption)
+                    .put("thumbnailUrl", entry.thumbnailUrl)
+                    .put("watchedAtMs", entry.watchedAtMs)
+            )
+        }
+        atomicWrite(recentFile, arr.toString())
+    }
+
+    fun clearRecentReels() = synchronized(lock) {
+        atomicWrite(recentFile, "[]")
+    }
+
     // --- Update Check Metadata ---
 
     data class UpdateCheckMeta(

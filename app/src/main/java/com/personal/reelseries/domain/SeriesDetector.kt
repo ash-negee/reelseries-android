@@ -233,14 +233,20 @@ object SeriesDetector {
                         score += 55.0
                     } else if (stemSim >= 0.45) {
                         score += 40.0 * stemSim + 15.0
+                    } else if (anchorMarker.totalCount != null && anchorMarker.totalCount == itemMarker.totalCount) {
+                        // E.g. "Day 1/30: Cutting wood" & "Day 2/30: Sanding oak"
+                        score += 25.0
                     } else if (anchorMarker.seriesStem.isBlank() && itemMarker.seriesStem.isBlank()) {
-                        // E.g. bare "Part 1", "Part 2", "Part 3"
-                        if (anchorMarker.totalCount != null && anchorMarker.totalCount == itemMarker.totalCount) {
-                            score += 35.0
-                        } else if (anchor.timestamp > 0 && item.timestamp > 0) {
+                        if (anchor.timestamp > 0 && item.timestamp > 0) {
                             val daysApart = abs(anchor.timestamp - item.timestamp) / 86400.0
                             if (daysApart <= 30.0) score += 20.0
                         }
+                    } else if (anchorMarker.totalCount == null && itemMarker.totalCount == null &&
+                        anchor.timestamp > 0 && item.timestamp > 0
+                    ) {
+                        // E.g. "Part 1: Unboxing" & "Part 2: Setup" posted within two weeks
+                        val daysApart = abs(anchor.timestamp - item.timestamp) / 86400.0
+                        if (daysApart <= 14.0) score += 12.0
                     }
                 }
             }

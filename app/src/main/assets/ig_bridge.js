@@ -201,12 +201,13 @@
       const rawItems = Array.isArray(data?.items) ? data.items : [];
       const items = rawItems.map(normalizeMedia).filter(Boolean);
       const paging = data?.paging_info || {};
+      const nextCursor = paging.max_id ? String(paging.max_id) : "";
       sendResult(reqId, {
         ok: true,
         status: res.status,
         items,
-        nextCursor: paging.max_id ? String(paging.max_id) : "",
-        hasMore: Boolean(paging.more_available && paging.max_id)
+        nextCursor,
+        hasMore: Boolean(items.length > 0 && nextCursor && paging.more_available !== false)
       });
     } catch (err) {
       sendResult(reqId, { ok: false, status: 0, error: String(err) });

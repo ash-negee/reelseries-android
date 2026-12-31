@@ -309,7 +309,7 @@ class IgRepository(
             var cursor: String? = null
             var hasMore = true
             var page = 0
-            val maxPages = 5
+            val maxPages = 6
             var anchorFoundInFeed = false
             var pagesAfterAnchor = 0
 
@@ -353,8 +353,8 @@ class IgRepository(
 
                 if (anchorFoundInFeed) {
                     pagesAfterAnchor++
-                    // Grab 1 extra page after finding anchor so we have plenty of older "Prev" Reels
-                    if (pagesAfterAnchor >= 1) break
+                    // Grab 1 full extra page AFTER the page containing the anchor so older Prev/series episodes are loaded
+                    if (pagesAfterAnchor >= 2) break
                 }
 
                 if (page < maxPages && hasMore) delay(350)
@@ -433,12 +433,13 @@ class IgRepository(
                 val finalAnchor = anchorReel ?: ReelItem(shortcode, username, sourceTier = "dom")
                 if (!collected.containsKey(shortcode)) collected[shortcode] = finalAnchor
                 val list = collected.values.toList()
+                val canLoadMore = list.size >= 6
                 store.saveCreatorCache(
                     CreatorCacheEntry(
                         username = username,
                         userId = userId,
                         reels = list,
-                        hasMore = true
+                        hasMore = canLoadMore
                     )
                 )
                 return FetchOutcome.Success(
@@ -446,9 +447,9 @@ class IgRepository(
                     creatorReels = list,
                     userId = userId,
                     nextCursor = null,
-                    hasMore = false,
+                    hasMore = canLoadMore,
                     tierUsed = "dom",
-                    note = "Scanned from @$username's Reels tab (fallback mode)"
+                    note = "Scanned ${list.size} Reels from @$username's tab"
                 )
             }
         }
@@ -461,7 +462,8 @@ class IgRepository(
     }
 
     /**
-     * Loads the next older page of Reels for a creator using the saved cursor.
+     * Loads the next older page of Reels for a creator using the saved API cursor,
+     * or falls back to scrolling the creator's /{username}/reels/ tab when in DOM mode.
      */
     suspend fun loadMoreReels(
         username: String,
@@ -469,63 +471,141 @@ class IgRepository(
         cursor: String?,
         anchorShortcode: String
     ): FetchOutcome = bridgeMutex.withLock {
-        if (userId.isNullOrBlank() || cursor.isNullOrBlank()) {
-            return FetchOutcome.Error("No more cached pages available for @$username.")
-        }
         if (!IgSessionManager.isLoggedIn()) {
             return FetchOutcome.NeedsLogin("Please sign in to Instagram to load older Reels.")
-        }
-        if (!ensureOnIgOrigin()) {
-            return FetchOutcome.Error("Couldn't reach instagram.com.")
         }
 
         val existing = store.getCreatorCache(username)?.reels.orEmpty()
         val collected = linkedMapOf<String, ReelItem>()
         existing.forEach { collected[it.shortcode] = it }
+        val beforeCount = collected.size
 
-        val res = callBridge({ reqId ->
-            "window.__ReelSeriesBridge.fetchUserClips('$reqId', '${escapeJs(userId)}', '${escapeJs(cursor)}', 24);"
-        })
-        if (res.optBoolean("loginRequired", false)) {
-            return FetchOutcome.NeedsLogin("Your Instagram session expired. Please sign in again.")
-        }
-        if (!res.optBoolean("ok", false)) {
-            log("Load More", "Failed HTTP ${res.optInt("status")}: ${res.optString("error")}", isError = true)
-            return FetchOutcome.Error("Couldn't load older Reels (HTTP ${res.optInt("status")}).")
+        // Path A: Cursor-based API pagination when we have both userId and cursor
+        if (!userId.isNullOrBlank() && !cursor.isNullOrBlank()) {
+            if (!ensureOnIgOrigin()) {
+                return FetchOutcome.Error("Couldn't reach instagram.com.")
+            }
+            val res = callBridge({ reqId ->
+                "window.__ReelSeriesBridge.fetchUserClips('$reqId', '${escapeJs(userId)}', '${escapeJs(cursor)}', 24);"
+            })
+            if (res.optBoolean("loginRequired", false)) {
+                return FetchOutcome.NeedsLogin("Your Instagram session expired. Please sign in again.")
+            }
+            if (res.optBoolean("ok", false)) {
+                val arr = res.optJSONArray("items")
+                val count = arr?.length() ?: 0
+                for (i in 0 until count) {
+                    val obj = arr?.optJSONObject(i) ?: continue
+                    val reel = parseReelJson(obj, fallbackUser = username, tier = "api")
+                    if (reel.shortcode.isNotBlank()) collected[reel.shortcode] = reel
+                }
+
+                val nextCursor = res.optString("nextCursor").takeIf { it.isNotBlank() && it != cursor }
+                val newAdded = collected.size - beforeCount
+                val hasMore = res.optBoolean("hasMore", false) && !nextCursor.isNullOrBlank() && newAdded > 0
+                val list = collected.values.toList()
+                log("Load More", "API +$newAdded older Reels (total ${list.size}, hasMore=$hasMore)")
+
+                store.saveCreatorCache(
+                    CreatorCacheEntry(
+                        username = username,
+                        userId = userId,
+                        reels = list,
+                        nextCursor = nextCursor,
+                        hasMore = hasMore
+                    )
+                )
+
+                val anchor = list.firstOrNull { it.shortcode == anchorShortcode }
+                    ?: ReelItem(anchorShortcode, username, sourceTier = "api")
+                return FetchOutcome.Success(
+                    anchorReel = anchor,
+                    creatorReels = list,
+                    userId = userId,
+                    nextCursor = nextCursor,
+                    hasMore = hasMore,
+                    tierUsed = "api",
+                    note = if (newAdded > 0) "Loaded +$newAdded older Reels (${list.size} total)" else "No older Reels found"
+                )
+            } else {
+                log("Load More", "API failed HTTP ${res.optInt("status")}: ${res.optString("error")} → trying Reels tab scroll", isError = true)
+            }
         }
 
-        val arr = res.optJSONArray("items")
-        val count = arr?.length() ?: 0
-        for (i in 0 until count) {
-            val obj = arr?.optJSONObject(i) ?: continue
-            val reel = parseReelJson(obj, fallbackUser = username, tier = "api")
-            if (reel.shortcode.isNotBlank()) collected[reel.shortcode] = reel
+        // Path B: Fallback DOM scroll on /{username}/reels/ (handles DOM-mode & stale/missing cursors)
+        if (username.isBlank()) {
+            return FetchOutcome.Error("Couldn't determine creator username to load older Reels.")
         }
 
-        val nextCursor = res.optString("nextCursor").takeIf { it.isNotBlank() }
-        val hasMore = res.optBoolean("hasMore", false) && !nextCursor.isNullOrBlank()
+        val profileReelsUrl = "https://www.instagram.com/$username/reels/"
+        val alreadyOnReelsTab = currentLoadedOrigin.startsWith(profileReelsUrl)
+        if (!alreadyOnReelsTab) {
+            log("Load More (DOM)", "Opening $profileReelsUrl")
+            navigateAndWait(profileReelsUrl, timeoutMs = 15000L)
+            delay(1100)
+        }
+
+        var stalledScrolls = 0
+        for (attempt in 0 until 6) {
+            val beforeStep = collected.size
+            withContext(Dispatchers.Main) {
+                ensureWebView().evaluateJavascript("window.__ReelSeriesBridge.scrollDownOnce();", null)
+            }
+            delay(950)
+            val domRes = callBridge({ reqId ->
+                "window.__ReelSeriesBridge.scrapeReelsDom('$reqId', '${escapeJs(username)}');"
+            })
+            val arr = domRes.optJSONArray("items")
+            val count = arr?.length() ?: 0
+            for (i in 0 until count) {
+                val obj = arr?.optJSONObject(i) ?: continue
+                val sc = obj.optString("shortcode")
+                if (sc.isBlank() || collected.containsKey(sc)) continue
+                collected[sc] = ReelItem(
+                    shortcode = sc,
+                    username = obj.optString("username").ifBlank { username },
+                    caption = obj.optString("caption"),
+                    thumbnailUrl = obj.optString("thumbnailUrl"),
+                    timestamp = 0L,
+                    sourceTier = "dom"
+                )
+            }
+            val addedStep = collected.size - beforeStep
+            if (addedStep == 0) {
+                stalledScrolls++
+                if (stalledScrolls >= 2) break
+            } else {
+                stalledScrolls = 0
+                if (collected.size - beforeCount >= 12) break
+            }
+            log("Load More (DOM)", "Step ${attempt + 1}: +$addedStep (total ${collected.size})")
+        }
+
+        val newAdded = collected.size - beforeCount
+        val hasMore = newAdded > 0
         val list = collected.values.toList()
-        log("Load More", "Loaded +$count older Reels (total ${list.size})")
+        log("Load More (DOM)", "Done: +$newAdded older Reels (total ${list.size}, hasMore=$hasMore)")
 
         store.saveCreatorCache(
             CreatorCacheEntry(
                 username = username,
                 userId = userId,
                 reels = list,
-                nextCursor = nextCursor,
+                nextCursor = null,
                 hasMore = hasMore
             )
         )
 
         val anchor = list.firstOrNull { it.shortcode == anchorShortcode }
-            ?: ReelItem(anchorShortcode, username, sourceTier = "api")
+            ?: ReelItem(anchorShortcode, username, sourceTier = "dom")
         return FetchOutcome.Success(
             anchorReel = anchor,
             creatorReels = list,
             userId = userId,
-            nextCursor = nextCursor,
+            nextCursor = null,
             hasMore = hasMore,
-            tierUsed = "api"
+            tierUsed = "dom",
+            note = if (newAdded > 0) "Loaded +$newAdded older Reels (${list.size} total)" else "Reached the end of @$username's Reels"
         )
     }
 
