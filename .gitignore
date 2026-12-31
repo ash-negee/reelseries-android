@@ -8,4 +8,8 @@ local.properties
 captures/
 *.keystore
 *.jks
+*.p12
+*.pfx
+*.b64
+keystore.properties
 *.apk

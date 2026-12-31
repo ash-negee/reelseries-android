@@ -38,10 +38,21 @@ jobs:
         id: keystore
         env:
           KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+              echo "::error::RELEASE_KEYSTORE_BASE64 is set, but KEYSTORE_PASSWORD, KEY_ALIAS, or KEY_PASSWORD is missing."
+              exit 1
+            fi
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
+            chmod 600 "$RUNNER_TEMP/release.jks"
             echo "path=$RUNNER_TEMP/release.jks" >> "$GITHUB_OUTPUT"
+            echo "Using production release keystore."
+          else
+            echo "::warning::RELEASE_KEYSTORE_BASE64 is not set; falling back to debug signing key."
           fi
 
       - name: Run unit tests & build release APK
@@ -56,6 +67,8 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/app-release.apk ReelSeries.apk
           sha256sum ReelSeries.apk > ReelSeries.apk.sha256
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          "$SDK_DIR/build-tools/35.0.0/apksigner" verify --print-certs ReelSeries.apk
           ls -lh ReelSeries.apk ReelSeries.apk.sha256
 
       - name: Publish GitHub Release
