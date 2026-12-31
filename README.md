@@ -11,7 +11,7 @@ Ever landed on a random *Part 4* Reel and had to open the creator's entire profi
 
 🌐 **Website:** https://ash-negee.github.io/reelseries-android/  
 🔒 **Privacy Policy:** https://ash-negee.github.io/reelseries-android/privacy.html  
-📦 **Latest Release (`v1.2.6`):** https://github.com/ash-negee/reelseries-android/releases/latest
+📦 **Latest Release (`v1.3.0`):** https://github.com/ash-negee/reelseries-android/releases/latest
 
 | Home & resume | Series & chronological modes | Cover grid |
 | :---: | :---: | :---: |
@@ -28,7 +28,7 @@ Ever landed on a random *Part 4* Reel and had to open the creator's entire profi
 - **Smooth drag-to-resize inline player:** Drag the centered handle bar up or down to any height (`120.dp` to `76%` of screen), flick to collapse/expand with haptic detents, auto-pause when hidden, and remember your preferred height.
 - **List & 3-column poster grid:** Rounded cover tiles with rose active state, plus clean caption-excerpt fallback cards whenever a cover image isn't available.
 - **Bookmarks & Recent history:** Local-only **Saved series**, watched checkmarks, and individual **`×` remove** / **Clear all** controls for Recent Reels.
-- **Non-intrusive updates:** Quiet footer **Check for updates** pill (`v1.2.6 · Check for updates`) + dismissible inline banner — zero startup popups.
+- **Non-intrusive updates:** Quiet footer **Check for updates** pill (`v1.3.0 · Check for updates`) + dismissible inline banner — zero startup popups.
 - **Privacy-first:** Zero developer servers, no analytics SDK, no ads, no trackers.
 
 ## Install on Android (8.0+)

@@ -5,39 +5,30 @@ Everything already live in this repository:
 - Landing page & Privacy Policy (GitHub Pages): https://ash-negee.github.io/reelseries-android/
 - Automated GitHub Releases CI workflow: `.github/workflows/release.yml`
 - Obtainium auto-update config: `obtainium.json`
-- Complete Fastlane metadata + graphics (`icon.png` 512×512 + 3 phone screenshots + changelogs `4..10.txt`): `fastlane/metadata/android/en-US/`
+- Complete Fastlane metadata + graphics (`icon.png` 512×512 + 3 phone screenshots + changelogs `4..11.txt`): `fastlane/metadata/android/en-US/`
 - Keystore generator helper: `scripts/prepare-keystore.sh`
 - Zero-tracking analytics script: `scripts/stats.sh`
-- Android 16 (`targetSdk = 36`), `v1.2.6` (`versionCode = 10`), ~`1.4 MB`
+- Android 16 (`targetSdk = 36`), `v1.3.0` (`versionCode = 11`), ~`1.4 MB`
+- Production signing certificate: `CN=ReelSeries, C=IN`
+  - SHA-256: `d254b61fc1a4ca12600be131517fe6bd83ef635be0708d54d8d03511ecd7d28f`
 
-Below are the steps that require your personal accounts or signing key.
+Below are the steps that require your personal accounts.
 
 ---
 
-## 1. Set Up Your Permanent Release Signing Key (Required Before Open Stores)
-**IzzyOnDroid and F-Droid reject APKs signed with the default Android debug key.**
+## 1. Permanent Release Signing Key (Completed)
+Production 4096-bit RSA PKCS12 keystore configured in GitHub Actions Secrets (`RELEASE_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) and verified via `apksigner verify --print-certs`:
+- **Signer DN:** `CN=ReelSeries, C=IN`
+- **SHA-256:** `d254b61fc1a4ca12600be131517fe6bd83ef635be0708d54d8d03511ecd7d28f`
 
-Run on your own computer (or Termux on Android with `pkg install openjdk-17 gh`):
-
-```bash
-git pull origin main
-./scripts/prepare-keystore.sh
-```
-
-This creates a 4096-bit RSA PKCS12 keystore outside the repo (`~/.android-keys/reelseries-release.jks`), prints the SHA-256 fingerprint, and optionally uploads all 4 GitHub Secrets:
-- `RELEASE_KEYSTORE_BASE64`
-- `KEYSTORE_PASSWORD`
-- `KEY_ALIAS` (`reelseries`)
-- `KEY_PASSWORD`
-
-Back up `reelseries-release.jks` and its password permanently — losing them blocks future in-place updates. After adding secrets, tag a fresh release (e.g. `v1.3.0`) so CI publishes a production-signed APK.
+Back up `~/.android-keys/reelseries-release.jks` and its password permanently — losing them blocks future in-place updates. To regenerate or rotate later, see `scripts/prepare-keystore.sh`.
 
 ---
 
 ## 2. Open App Store Submissions (Free)
 
-### A. IzzyOnDroid (Recommended first — no star/age minimum)
-*Requires a production-signed release APK (Step 1 above). Fastlane metadata, 512×512 icon, and screenshots are already ready.*
+### A. IzzyOnDroid (Recommended first — unblocked!)
+*Production-signed release APK (`v1.3.0`), Fastlane metadata, 512×512 icon, and screenshots are all ready.*
 
 1. Open a new issue at: https://gitlab.com/IzzyOnDroid/repo/-/issues/new
 2. Use this ready-to-paste summary:
@@ -45,6 +36,7 @@ Back up `reelseries-release.jks` and its password permanently — losing them bl
    - **Package name:** `com.personal.reelseries`
    - **Repo URL:** `https://github.com/ash-negee/reelseries-android`
    - **License:** `MIT`
+   - **Signing certificate SHA-256:** `d254b61fc1a4ca12600be131517fe6bd83ef635be0708d54d8d03511ecd7d28f`
    - **Fastlane metadata:** `fastlane/metadata/android/en-US/` (includes `title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/`, `images/icon.png`, `images/phoneScreenshots/`)
    - **Update check note:** The app makes one read-only GET to `api.github.com/repos/ash-negee/reelseries-android/releases/latest` every 24h and displays a quiet dismissible banner; tapping **Download** opens the browser (it never downloads or installs APKs silently).
    - **Anti-features note:** Connects to `www.instagram.com` (proprietary third-party service) using the user's own session inside Android's Chromium `WebView`.
@@ -69,16 +61,16 @@ AutoName: ReelSeries
 RepoType: git
 Repo: https://github.com/ash-negee/reelseries-android.git
 Builds:
-  - versionName: 1.2.6
-    versionCode: 10
-    commit: v1.2.6
+  - versionName: 1.3.0
+    versionCode: 11
+    commit: v1.3.0
     subdir: app
     gradle:
       - yes
 AutoUpdateMode: Version v%v
 UpdateCheckMode: Tags
-CurrentVersion: 1.2.6
-CurrentVersionCode: 10
+CurrentVersion: 1.3.0
+CurrentVersionCode: 11
 ```
 
 ### C. Obtainium Directory (`apps.obtainium.imranr.dev`)

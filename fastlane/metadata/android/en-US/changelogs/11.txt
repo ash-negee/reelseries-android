@@ -1,0 +1,3 @@
+• First production-signed release (`CN=ReelSeries, C=IN`) — enables permanent in-place updates and unblocks open app store listings (IzzyOnDroid / F-Droid).
+• One-time upgrade note: Android requires uninstalling older debug-signed `v1.2.x` builds once before installing `v1.3.0`. All future releases will update cleanly in place.
+• Includes all features from `v1.2.6`: rounded editorial poster grid cards with thumbnail extraction fixes, smooth drag-to-resize player preview, top Load older Reels pagination, individual & Clear all recent reels controls, and non-intrusive update checks.
