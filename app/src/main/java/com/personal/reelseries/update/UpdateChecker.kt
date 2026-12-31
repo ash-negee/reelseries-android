@@ -14,6 +14,12 @@ data class AvailableUpdate(
     val htmlUrl: String
 )
 
+sealed class UpdateCheckResult {
+    data class Available(val update: AvailableUpdate) : UpdateCheckResult()
+    data object UpToDate : UpdateCheckResult()
+    data object Error : UpdateCheckResult()
+}
+
 /**
  * Lightweight, read-only GitHub Releases update checker (zero extra permissions).
  * Fetches only the latest public release JSON and never sends any user/account data.
@@ -29,6 +35,9 @@ object UpdateChecker {
     const val CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
 
     suspend fun checkForUpdate(currentVersion: String): AvailableUpdate? =
+        (checkForUpdateResult(currentVersion) as? UpdateCheckResult.Available)?.update
+
+    suspend fun checkForUpdateResult(currentVersion: String): UpdateCheckResult =
         withContext(Dispatchers.IO) {
             runCatching {
                 val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
@@ -39,13 +48,25 @@ object UpdateChecker {
                     setRequestProperty("User-Agent", "ReelSeries-Android/$currentVersion")
                 }
                 try {
-                    if (conn.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
+                    if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                        return@withContext UpdateCheckResult.Error
+                    }
                     val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    parseReleaseJson(body, currentVersion)
+                    val update = parseReleaseJson(body, currentVersion)
+                    if (update != null) {
+                        UpdateCheckResult.Available(update)
+                    } else {
+                        val root = JSONObject(body)
+                        if (root.optString("tag_name").isBlank()) {
+                            UpdateCheckResult.Error
+                        } else {
+                            UpdateCheckResult.UpToDate
+                        }
+                    }
                 } finally {
                     conn.disconnect()
                 }
-            }.getOrNull()
+            }.getOrElse { UpdateCheckResult.Error }
         }
 
     fun parseReleaseJson(jsonText: String, currentVersion: String): AvailableUpdate? {

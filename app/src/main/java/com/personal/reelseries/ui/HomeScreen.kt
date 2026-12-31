@@ -25,14 +25,18 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,20 +67,34 @@ import coil.compose.AsyncImage
 import com.personal.reelseries.data.RecentReelEntry
 import com.personal.reelseries.data.SavedSeries
 import com.personal.reelseries.domain.UrlExtractor
+import com.personal.reelseries.update.AvailableUpdate
+
+sealed class UpdateUiState {
+    data object Idle : UpdateUiState()
+    data object Checking : UpdateUiState()
+    data class Available(val update: AvailableUpdate) : UpdateUiState()
+    data object UpToDate : UpdateUiState()
+    data object Error : UpdateUiState()
+}
 
 @Composable
 fun HomeScreen(
     isLoggedIn: Boolean,
     savedSeries: List<SavedSeries>,
     recentReels: List<RecentReelEntry>,
+    updateState: UpdateUiState = UpdateUiState.Idle,
     onOpenReelInput: (String) -> Unit,
     onResumeSeries: (SavedSeries) -> Unit,
     onDeleteSeries: (String) -> Unit,
-    onOpenLogin: () -> Unit
+    onOpenLogin: () -> Unit,
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadUpdate: (AvailableUpdate) -> Unit = {},
+    onDismissUpdate: (AvailableUpdate) -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     var inputText by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf<String?>(null) }
+    var showReleaseNotes by remember { mutableStateOf(false) }
 
     fun submitInput() {
         val parsed = UrlExtractor.extractFromText(inputText)
@@ -331,6 +350,18 @@ fun HomeScreen(
                 }
             }
 
+            // Quiet, non-blocking update banner (only consumes space when an update exists)
+            if (updateState is UpdateUiState.Available) {
+                item(key = "update_banner") {
+                    UpdateBanner(
+                        update = updateState.update,
+                        onShowNotes = { showReleaseNotes = true },
+                        onDownload = { onDownloadUpdate(updateState.update) },
+                        onDismiss = { onDismissUpdate(updateState.update) }
+                    )
+                }
+            }
+
             // Saved Series (grouped list)
             if (savedSeries.isNotEmpty()) {
                 item {
@@ -425,27 +456,243 @@ fun HomeScreen(
                 }
             }
 
-            // Quiet footer: version & independence disclaimer for public users
+            // Quiet footer: tactile Check for updates pill + independence disclaimer
             item {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp, bottom = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "ReelSeries v${com.personal.reelseries.BuildConfig.VERSION_NAME} · On-device only · Zero tracking",
-                        color = ReelColors.TextTertiary,
-                        fontSize = 11.sp
+                    UpdateFooterPill(
+                        updateState = updateState,
+                        currentVersion = com.personal.reelseries.BuildConfig.VERSION_NAME,
+                        onCheck = onCheckForUpdates,
+                        onOpenUpdate = { showReleaseNotes = true }
                     )
-                    Text(
-                        text = "Independent tool — not affiliated with Instagram or Meta.",
-                        color = ReelColors.TextTertiary.copy(alpha = 0.8f),
-                        fontSize = 11.sp
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "On-device only · Zero tracking",
+                            color = ReelColors.TextTertiary,
+                            fontSize = 11.sp
+                        )
+                        Text(
+                            text = "Independent tool — not affiliated with Instagram or Meta.",
+                            color = ReelColors.TextTertiary.copy(alpha = 0.8f),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Release notes dialog opens ONLY when the user explicitly taps the banner/pill
+    val availableUpdate = (updateState as? UpdateUiState.Available)?.update
+    if (showReleaseNotes && availableUpdate != null) {
+        AlertDialog(
+            onDismissRequest = { showReleaseNotes = false },
+            containerColor = ReelColors.Surface,
+            titleContentColor = ReelColors.TextPrimary,
+            textContentColor = ReelColors.TextSecondary,
+            shape = RoundedCornerShape(18.dp),
+            title = {
+                Text(
+                    text = "ReelSeries ${availableUpdate.tagName}",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
+            text = {
+                Text(
+                    text = availableUpdate.releaseNotes.ifBlank {
+                        "A newer version of ReelSeries is ready to download."
+                    },
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showReleaseNotes = false }) {
+                    Text("Close", color = ReelColors.TextSecondary)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showReleaseNotes = false
+                        onDownloadUpdate(availableUpdate)
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ReelColors.ActionBg,
+                        contentColor = ReelColors.ActionFg
+                    )
+                ) {
+                    Text("Download", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun UpdateBanner(
+    update: AvailableUpdate,
+    onShowNotes: () -> Unit,
+    onDownload: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val firstLine = update.releaseNotes
+        .lineSequence()
+        .map { it.removePrefix("• ").trim() }
+        .firstOrNull { it.isNotBlank() }
+        ?: "Tap to see what's new."
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(ReelColors.Surface)
+            .border(0.5.dp, ReelColors.Hairline, RoundedCornerShape(14.dp))
+            .clickable { onShowNotes() }
+            .padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(ReelColors.Success)
+        )
+        Spacer(modifier = Modifier.width(11.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Update available · ${update.tagName}",
+                color = ReelColors.TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = firstLine,
+                color = ReelColors.TextSecondary,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = ReelColors.ActionBg,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable { onDownload() }
+        ) {
+            Text(
+                text = "Download",
+                color = ReelColors.ActionFg,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.size(30.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Dismiss update",
+                tint = ReelColors.TextTertiary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun UpdateFooterPill(
+    updateState: UpdateUiState,
+    currentVersion: String,
+    onCheck: () -> Unit,
+    onOpenUpdate: () -> Unit
+) {
+    val isChecking = updateState is UpdateUiState.Checking
+    val label = when (updateState) {
+        is UpdateUiState.Idle -> "v$currentVersion · Check for updates"
+        is UpdateUiState.Checking -> "Checking for updates…"
+        is UpdateUiState.UpToDate -> "Up to date · v$currentVersion"
+        is UpdateUiState.Error -> "Couldn't check · Tap to retry"
+        is UpdateUiState.Available -> "v$currentVersion · ${updateState.update.tagName} available"
+    }
+
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = ReelColors.Surface,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .border(0.5.dp, ReelColors.Hairline, RoundedCornerShape(50))
+            .clickable(enabled = !isChecking) {
+                if (updateState is UpdateUiState.Available) onOpenUpdate() else onCheck()
+            }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            when (updateState) {
+                is UpdateUiState.Checking -> {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(12.dp),
+                        strokeWidth = 1.5.dp,
+                        color = ReelColors.TextSecondary
+                    )
+                }
+                is UpdateUiState.UpToDate -> {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircleOutline,
+                        contentDescription = null,
+                        tint = ReelColors.Success,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+                is UpdateUiState.Available -> {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(ReelColors.Success)
+                    )
+                }
+                else -> {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = ReelColors.TextSecondary,
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }
+            Text(
+                text = label,
+                color = if (updateState is UpdateUiState.Available) ReelColors.TextPrimary else ReelColors.TextSecondary,
+                fontSize = 11.5.sp,
+                fontWeight = if (updateState is UpdateUiState.Available) FontWeight.Medium else FontWeight.Normal,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

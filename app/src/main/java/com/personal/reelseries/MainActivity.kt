@@ -6,19 +6,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import com.personal.reelseries.data.FetchOutcome
 import com.personal.reelseries.data.LocalStore
@@ -31,11 +22,12 @@ import com.personal.reelseries.instagram.IgRepository
 import com.personal.reelseries.instagram.IgSessionManager
 import com.personal.reelseries.ui.HomeScreen
 import com.personal.reelseries.ui.LoginWebScreen
-import com.personal.reelseries.ui.ReelColors
 import com.personal.reelseries.ui.ReelSeriesTheme
 import com.personal.reelseries.ui.SeriesScreen
 import com.personal.reelseries.ui.SeriesUiState
+import com.personal.reelseries.ui.UpdateUiState
 import com.personal.reelseries.update.AvailableUpdate
+import com.personal.reelseries.update.UpdateCheckResult
 import com.personal.reelseries.update.UpdateChecker
 import kotlinx.coroutines.launch
 
@@ -61,7 +53,7 @@ class MainActivity : ComponentActivity() {
     private var activeUsername: String = ""
     private var activeCursor: String? = null
     private var activeAnchorHint: String? = null
-    private var availableUpdate by mutableStateOf<AvailableUpdate?>(null)
+    private var updateState by mutableStateOf<UpdateUiState>(UpdateUiState.Idle)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,7 +64,7 @@ class MainActivity : ComponentActivity() {
         reloadHomeData()
 
         handleIncomingIntent(intent)
-        maybeCheckForUpdate()
+        maybeCheckForUpdate(force = false)
 
         setContent {
             ReelSeriesTheme {
@@ -84,6 +76,7 @@ class MainActivity : ComponentActivity() {
                             isLoggedIn = isLoggedIn,
                             savedSeries = savedSeries,
                             recentReels = recentReels,
+                            updateState = updateState,
                             onOpenReelInput = { raw -> openFromText(raw) },
                             onResumeSeries = { saved ->
                                 val resumeCode = findResumeShortcode(saved)
@@ -99,6 +92,12 @@ class MainActivity : ComponentActivity() {
                                     url = IgSessionManager.IG_LOGIN_URL,
                                     title = "Instagram Sign In"
                                 )
+                            },
+                            onCheckForUpdates = { maybeCheckForUpdate(force = true) },
+                            onDownloadUpdate = { update -> launchUpdateDownload(update) },
+                            onDismissUpdate = { update ->
+                                store.dismissUpdateTag(update.tagName)
+                                updateState = UpdateUiState.Idle
                             }
                         )
                     }
@@ -172,67 +171,6 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
-                }
-
-                val update = availableUpdate
-                if (update != null && currentScreen !is AppScreen.Web) {
-                    AlertDialog(
-                        onDismissRequest = {
-                            store.dismissUpdateTag(update.tagName)
-                            availableUpdate = null
-                        },
-                        containerColor = ReelColors.Surface,
-                        titleContentColor = ReelColors.TextPrimary,
-                        textContentColor = ReelColors.TextSecondary,
-                        shape = RoundedCornerShape(18.dp),
-                        title = {
-                            Text(
-                                text = "Update available (${update.tagName})",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = update.releaseNotes.ifBlank {
-                                    "A newer version of ReelSeries is ready to download."
-                                },
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp
-                            )
-                        },
-                        dismissButton = {
-                            TextButton(
-                                onClick = {
-                                    store.dismissUpdateTag(update.tagName)
-                                    availableUpdate = null
-                                }
-                            ) {
-                                Text("Later", color = ReelColors.TextSecondary)
-                            }
-                        },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    availableUpdate = null
-                                    runCatching {
-                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl)))
-                                    }.onFailure {
-                                        runCatching {
-                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.htmlUrl)))
-                                        }
-                                    }
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = ReelColors.ActionBg,
-                                    contentColor = ReelColors.ActionFg
-                                )
-                            ) {
-                                Text("Download", fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    )
                 }
             }
         }
@@ -446,15 +384,41 @@ class MainActivity : ComponentActivity() {
         recentReels = store.getRecentReels()
     }
 
-    private fun maybeCheckForUpdate() {
+    private fun maybeCheckForUpdate(force: Boolean) {
         val meta = store.getUpdateCheckMeta()
         val now = System.currentTimeMillis()
-        if (now - meta.lastCheckMs < UpdateChecker.CHECK_INTERVAL_MS) return
+        if (!force && now - meta.lastCheckMs < UpdateChecker.CHECK_INTERVAL_MS) return
+        if (force) {
+            updateState = UpdateUiState.Checking
+        }
         store.recordUpdateCheck(now)
         lifecycleScope.launch {
-            val update = UpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME) ?: return@launch
-            if (update.tagName != meta.dismissedTag) {
-                availableUpdate = update
+            when (val result = UpdateChecker.checkForUpdateResult(BuildConfig.VERSION_NAME)) {
+                is UpdateCheckResult.Available -> {
+                    if (force || result.update.tagName != meta.dismissedTag) {
+                        updateState = UpdateUiState.Available(result.update)
+                    }
+                }
+                is UpdateCheckResult.UpToDate -> {
+                    if (force) {
+                        updateState = UpdateUiState.UpToDate
+                    }
+                }
+                is UpdateCheckResult.Error -> {
+                    if (force) {
+                        updateState = UpdateUiState.Error
+                    }
+                }
+            }
+        }
+    }
+
+    private fun launchUpdateDownload(update: AvailableUpdate) {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl)))
+        }.onFailure {
+            runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.htmlUrl)))
             }
         }
     }

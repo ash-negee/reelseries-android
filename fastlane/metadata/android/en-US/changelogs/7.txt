@@ -1,0 +1,3 @@
+• Replaced the startup update popup with a quiet, non-blocking inline banner on the Home screen (never interrupts watching or signing in).
+• Added a subtle "Check for updates" pill in the Home footer with inline Checking, Up to date, and Retry states.
+• Tapping the update banner opens What's New on demand; Download opens the direct APK link and × dismisses that version.
