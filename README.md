@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" width="820" alt="ReelSeries — Never lose Part 2 again">
+</p>
+
 # ReelSeries
 
 **Jump to the previous or next Reel from any creator — right from the Android Share menu.**

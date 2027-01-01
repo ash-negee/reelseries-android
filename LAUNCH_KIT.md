@@ -1,50 +1,58 @@
-# ReelSeries — Launch, Open Store & Analytics Kit
+# ReelSeries — Open Store Submission & Analytics Kit
 
-Everything already live in this repository:
-- Public MIT repo: https://github.com/ash-negee/reelseries-android
-- Landing page & Privacy Policy (GitHub Pages): https://ash-negee.github.io/reelseries-android/
-- Automated GitHub Releases CI workflow: `.github/workflows/release.yml`
-- Obtainium auto-update config: `obtainium.json`
-- Complete Fastlane metadata + graphics (`icon.png` 512×512 + 3 phone screenshots + changelogs `4..11.txt`): `fastlane/metadata/android/en-US/`
-- Keystore generator helper: `scripts/prepare-keystore.sh`
-- Zero-tracking analytics script: `scripts/stats.sh`
-- Android 16 (`targetSdk = 36`), `v1.3.0` (`versionCode = 11`), ~`1.4 MB`
-- Production signing certificate: `CN=ReelSeries, C=IN`
-  - SHA-256: `d254b61fc1a4ca12600be131517fe6bd83ef635be0708d54d8d03511ecd7d28f`
-
-Below are the steps that require your personal accounts.
+Everything prepared and live in this repository:
+- **Public MIT repo:** https://github.com/ash-negee/reelseries-android
+- **Landing page & Privacy Policy (GitHub Pages):** https://ash-negee.github.io/reelseries-android/
+- **Social / Open Graph card:** `docs/og-image.png` (`1024×500`)
+- **Automated release workflow:** `.github/workflows/release.yml`
+- **Production release (`v1.3.0`, `versionCode = 11`, ~`1.4 MB`):**
+  - APK: https://github.com/ash-negee/reelseries-android/releases/latest/download/ReelSeries.apk
+  - SHA-256 checksum: https://github.com/ash-negee/reelseries-android/releases/latest/download/ReelSeries.apk.sha256
+  - APK SHA-256: `a114b8e061fcf79b2d0637b788ea24259e7d8ea4f7444d15aaebe659ae4baefd`
+  - Signer DN: `CN=ReelSeries, C=IN`
+  - Certificate SHA-256: `d254b61fc1a4ca12600be131517fe6bd83ef635be0708d54d8d03511ecd7d28f`
+- **Fastlane store listing (ready & verified):** `fastlane/metadata/android/en-US/`
+  - `title.txt` (`10/30` chars)
+  - `short_description.txt` (`73/80` chars)
+  - `full_description.txt` (single-line basic HTML, `~2,200/4,000` chars — follows F-Droid/Play best practice)
+  - `changelogs/4..11.txt`
+  - `images/icon.png` (`512×512` RGB)
+  - `images/featureGraphic.png` (`1024×500` RGB)
+  - `images/phoneScreenshots/{1,2,3}.png` (`780×1688` RGB, unframed)
+- **Obtainium direct config:** `obtainium.json`
+- **Zero-tracking analytics script:** `scripts/stats.sh`
 
 ---
 
-## 1. Permanent Release Signing Key (Completed)
-Production 4096-bit RSA PKCS12 keystore configured in GitHub Actions Secrets (`RELEASE_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) and verified via `apksigner verify --print-certs`:
-- **Signer DN:** `CN=ReelSeries, C=IN`
-- **SHA-256:** `d254b61fc1a4ca12600be131517fe6bd83ef635be0708d54d8d03511ecd7d28f`
+## 1. Open Store Eligibility Matrix (Verified Jan 2027)
 
-Back up `~/.android-keys/reelseries-release.jks` and its password permanently — losing them blocks future in-place updates. To regenerate or rotate later, see `scripts/prepare-keystore.sh`.
+| Store / Directory | Status | Notes |
+|---|---|---|
+| **OpenAPK** | **Ready — submit now** | Free web form, no login required, pulls directly from GitHub Releases. Needs your verification email. |
+| **F-Droid (`fdroiddata`)** | **Eligible to submit** | Requires a GitLab account to open a Merge Request. Builds from source; expect `AntiFeatures: NonFreeNet` (Instagram). |
+| **AlternativeTo** | **Ready — submit now** | Free discovery listing; requires your own account. Upload `featureGraphic.png` + `phoneScreenshots/{1,2,3}.png`. |
+| **Obtainium (Direct)** | **Works today** | Anyone can paste the repo URL or import `obtainium.json` for automatic release updates. |
+| **Obtainium Directory** | **Wait for milestones** | `ImranR98/apps.obtainium.page` requires `>= 100` GitHub stars and `>= 8` months repo age. |
+| **IzzyOnDroid** | **Policy conflict — review first** | Moved issue tracker from GitLab to **Codeberg** (`codeberg.org/IzzyOnDroid/repo/issues`). Note two official policies in [App Inclusion Policy](https://izzyondroid.org/docs/general/AppInclusionPolicy/): (1) excludes apps for *"Facebook, WhatsApp & Co"*, and (2) rejects AI-generated / vibe-coded apps. Only submit with full disclosure if you decide to try. |
 
 ---
 
-## 2. Open App Store Submissions (Free)
+## 2. Ready-to-Paste Submission Packets
 
-### A. IzzyOnDroid (Recommended first — unblocked!)
-*Production-signed release APK (`v1.3.0`), Fastlane metadata, 512×512 icon, and screenshots are all ready.*
+### A. OpenAPK (`https://www.openapk.net/submitapp`) — Fastest (1 minute)
+Fill the exact form fields:
+- **App Title:** `ReelSeries`
+- **Code Repository:** `https://github.com/ash-negee/reelseries-android`
+- **Category:** `Multimedia` (or `Social Network`)
+- **Your Name:** `ash-negee`
+- **E-mail:** *(enter your email for verification)*
 
-1. Open a new issue at: https://gitlab.com/IzzyOnDroid/repo/-/issues/new
-2. Use this ready-to-paste summary:
-   - **Title:** `ReelSeries`
-   - **Package name:** `com.personal.reelseries`
-   - **Repo URL:** `https://github.com/ash-negee/reelseries-android`
-   - **License:** `MIT`
-   - **Signing certificate SHA-256:** `d254b61fc1a4ca12600be131517fe6bd83ef635be0708d54d8d03511ecd7d28f`
-   - **Fastlane metadata:** `fastlane/metadata/android/en-US/` (includes `title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/`, `images/icon.png`, `images/phoneScreenshots/`)
-   - **Update check note:** The app makes one read-only GET to `api.github.com/repos/ash-negee/reelseries-android/releases/latest` every 24h and displays a quiet dismissible banner; tapping **Download** opens the browser (it never downloads or installs APKs silently).
-   - **Anti-features note:** Connects to `www.instagram.com` (proprietary third-party service) using the user's own session inside Android's Chromium `WebView`.
+OpenAPK automatically reads releases from GitHub (`ReelSeries.apk`).
 
-### B. F-Droid (`fdroiddata`)
-*Builds from source on F-Droid's servers. Expect review questions about `AntiFeature: NonFreeNet` (Instagram).*
+---
 
-Draft `metadata/com.personal.reelseries.yml` for a Merge Request at https://gitlab.com/fdroid/fdroiddata/-/merge_requests/new:
+### B. F-Droid (`https://gitlab.com/fdroid/fdroiddata/-/merge_requests/new`)
+Create `metadata/com.personal.reelseries.yml` in a fork of `fdroid/fdroiddata` and open a Merge Request:
 
 ```yaml
 Categories:
@@ -73,74 +81,48 @@ CurrentVersion: 1.3.0
 CurrentVersionCode: 11
 ```
 
-### C. Obtainium Directory (`apps.obtainium.imranr.dev`)
-- **Works right now without listing:** Anyone with Obtainium can paste `https://github.com/ash-negee/reelseries-android` or import `obtainium.json` today.
-- **Directory PR eligibility gate:** As of Dec 2026, `ImranR98/apps.obtainium.page` requires **>= 100 GitHub stars** and **>= 8 months repo age** (`CONTRIBUTING.md`). Submit a PR once those milestones are met.
+F-Droid automatically imports `title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/11.txt`, `icon.png`, `featureGraphic.png`, and `phoneScreenshots/{1,2,3}.png` from the `v1.3.0` tag.
 
-### D. Other Free Directories (No GitLab/Star Gate)
-- **AlternativeTo:** https://alternativeto.net/ (submit as an open-source Android companion for Instagram Reels)
-- **OpenAPK:** https://www.openapk.net/ (links straight to GitHub Releases)
+---
+
+### C. AlternativeTo (`https://alternativeto.net/`)
+- **Name:** `ReelSeries`
+- **Website:** `https://ash-negee.github.io/reelseries-android/`
+- **Source / Download:** `https://github.com/ash-negee/reelseries-android`
+- **Platform:** `Android`
+- **License:** `Free` / `Open Source` (`MIT`)
+- **Tagline (≤ 80 chars):**
+  `Add Prev & Next controls to any Instagram Reel — series or posting order.`
+- **Description:**
+  > Ever landed on a random Part 4 Reel and had to dig through the creator's whole profile just to find Part 5? ReelSeries adds instant Prev / Next navigation to any Instagram Reel in two taps from the Android Share sheet. It auto-groups numbered/caption/audio series, falls back to chronological posting order even with blank captions, includes a smooth drag-to-resize inline player and 3-column poster grid, and stores everything locally with zero servers, zero ads, and zero tracking.
+- **Upload assets:**
+  - Icon: `fastlane/metadata/android/en-US/images/icon.png` (`512×512`)
+  - Banner: `fastlane/metadata/android/en-US/images/featureGraphic.png` (`1024×500`)
+  - Screenshots: `fastlane/metadata/android/en-US/images/phoneScreenshots/{1,2,3}.png`
+
+---
+
+### D. IzzyOnDroid (`https://codeberg.org/IzzyOnDroid/repo/issues`) — Reference Only
+*Check the two policy caveats in Section 1 before filing. Never omit transparency.*
+- **Title:** `ReelSeries`
+- **Package name:** `com.personal.reelseries`
+- **Repo URL:** `https://github.com/ash-negee/reelseries-android`
+- **License:** `MIT`
+- **Signing certificate SHA-256:** `d254b61fc1a4ca12600be131517fe6bd83ef635be0708d54d8d03511ecd7d28f`
+- **Fastlane metadata:** `fastlane/metadata/android/en-US/`
+- **Update check disclosure:** One read-only GET to `api.github.com/repos/ash-negee/reelseries-android/releases/latest` every 24h; tapping **Download** opens the browser (never downloads/installs silently).
+- **Anti-features / scope note:** Connects to `www.instagram.com` using the user's own WebView session.
 
 ---
 
 ## 3. Analytics: Downloads & Active Users
 
-### Available Today (Zero Tracking, Zero App Changes)
-Run anytime from the repo root:
+Run anytime from the repo root (zero tracking, zero app changes):
 
 ```bash
 ./scripts/stats.sh
 ```
 
-Reports:
-- Exact per-version and **total APK downloads** from GitHub Releases
-- Repo stars, forks, and last push date
-- **14-day unique visitors & clones** (from GitHub Insights → Traffic)
+Reports total & per-release APK downloads, GitHub stars/forks, and 14-day repository views/clones (unique visitors).
 
-Live badges are also embedded at the top of `README.md` (Release version, Total Downloads, Android 8.0+, MIT License).
-
-### Optional Website Analytics (Landing Page Only — Zero App Impact)
-Add either free, cookie-free script to `docs/index.html` to track landing page visits, referrers, and countries without touching the APK or F-Droid compliance:
-- **Cloudflare Web Analytics** (free, no cookies, privacy-first)
-- **GoatCounter** (free open-source tier, public/private dashboard, no cookies)
-
-### Why Exact "Active Users" Isn't Built Into the App
-Tracking Daily/Monthly Active Users (DAU/MAU) requires sending periodic pings from every installed phone to a server. That breaks the strict "no tracking / F-Droid clean" promise. For a privacy-first FOSS app, **repeat APK downloads per release tag** (e.g., when users tap `Check for updates → Download` on `v1.2.6`, `v1.3.0`, etc.) is the standard privacy-respecting proxy for active users.
-
----
-
-## 4. Ready-to-Post Launch Copy
-
-### Reddit (`r/androidapps`, `r/fossdroid`, `r/sideprojects`)
-**Title:** I built an open-source Android app to jump Prev/Next in any Instagram Reel series (works even with no captions)
-
-**Body:**
-> Instagram removed Linked Reels in October, and their new Series feature is still a limited test — so when you land on a random Part 4 Reel you still have to open the creator's profile and scroll until you find where you were.
->
-> I got annoyed enough to build **ReelSeries** (MIT open source, ~1.4 MB, Android 8–16):
-> - Share any Reel → **ReelSeries** from Instagram's normal Share sheet
-> - Instant **Prev / Next** buttons within the same creator's Reels
-> - Auto-detects numbered series (*Part 4*, *Day 12/30*, *Ep 3*, unique per-episode captions, matching hashtags/audio) and skips unrelated posts
-> - If there's **no caption or no series**, it automatically drops into chronological **All reels** mode
-> - Smooth **drag-to-resize** inline player (haptic detents, auto-pause when hidden, remembers height)
-> - 3-column poster grid + **Load older Reels** above Reel #1 + local bookmarks + Recent cleanup
-> - Quiet footer **Check for updates** pill + dismissible banner (no startup popups)
->
-> **Privacy:** Zero backend, zero analytics, zero ads. Sign-in stays strictly inside Android's Chromium WebView directly with instagram.com (a spare account works too). One read-only check to `api.github.com` every 24h checks for new releases.
->
-> Website / download: https://ash-negee.github.io/reelseries-android/  
-> GitHub: https://github.com/ash-negee/reelseries-android
->
-> *(Independent tool — not affiliated with Instagram or Meta.)*
-
-### Hacker News (`Show HN`)
-**Title:** `Show HN: ReelSeries – Open-source Android Share target for Prev/Next Reel navigation`
-**URL:** `https://github.com/ash-negee/reelseries-android`
-
----
-
-## 5. Google Play Console (Optional Later)
-- Cost: **$25 one-time (~₹2,100–2,350)** + government ID verification
-- Ready: `targetSdk = 36`, Privacy Policy URL, Fastlane metadata + icon + screenshots, trademark-safe branding
-- Still needed on Play Console: `.aab` (`gradle bundleRelease`), **12 active testers for 14 consecutive days**, Data Safety form.
-- Note: Google Play scrutinizes WebView wrappers for third-party sites — validate demand on GitHub / Obtainium / IzzyOnDroid first.
+> **Note on DAU/MAU:** True active-user pings require contacting a server from every phone, which breaks the strict "zero tracking / FOSS-clean" promise. Repeat APK downloads per release tag (e.g. `v1.3.0`, `v1.4.0`) remain the standard privacy-respecting proxy for active users.
